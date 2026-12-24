@@ -1,0 +1,68 @@
+import { useCallback, useEffect, useState } from 'react';
+import { LiveFeed } from '@/lib/feed';
+import { ApiError, api } from '@/lib/api';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { addChat, addCommentary, appendBalls, loadCommentary, loadMatch, setBatterIntro, setConnection, setDelay, setOverIntro, setPaused } from '@/store/matchSlice';
+import { useMatchQuery } from './useQueries';
+
+export function useMatch(matchId: string) {
+  const dispatch = useAppDispatch();
+  const view = useAppSelector((s) => s.match.view);
+  const connection = useAppSelector((s) => s.match.connection);
+  const paused = useAppSelector((s) => s.match.paused);
+
+  const query = useMatchQuery(matchId);
+  const [lastError, setLastError] = useState<Error | null>(null);
+  const { data: detail, dataUpdatedAt, refetch } = query;
+
+  useEffect(() => {
+    if (query.error instanceof Error) setLastError(query.error);
+    else if (view && detail) setLastError(null);
+  }, [query.error, detail, view]);
+  const retry = useCallback(async () => {
+    const result = await refetch();
+    return result.isError;
+  }, [refetch]);
+
+  useEffect(() => {
+    if (!detail) return;
+    dispatch(loadMatch(detail));
+    dispatch(setOverIntro(detail.nextDelivery?.ballInOver === 1 ? detail.nextDelivery : null));
+
+    let active = true;
+    void api.commentary(matchId, detail.cycleStartSeq - 1, detail.cycle)
+      .then((result) => { if (active) dispatch(loadCommentary(result.commentary)); })
+      .catch(() => undefined);
+
+    const feed = new LiveFeed({
+      matchId,
+      since: detail.cycleStartSeq - 1,
+      onBalls: (balls) => dispatch(appendBalls(balls)),
+      onConnection: (state) => dispatch(setConnection(state)),
+      onPaused: (value) => dispatch(setPaused(value)),
+      onDelay: (value) => dispatch(setDelay(value)),
+      onReset: retry,
+      onChat: (message) => dispatch(addChat(message)),
+      onCommentary: (message) => dispatch(addCommentary(message)),
+      onOverIntro: (message) => dispatch(setOverIntro(message)),
+      onBatterIntro: (message) => dispatch(setBatterIntro(message)),
+    });
+
+    const wake = () => {
+      if (document.visibilityState === 'visible') feed.wake();
+    };
+    window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      active = false;
+      feed.stop();
+      window.removeEventListener('online', wake);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  }, [matchId, detail, dataUpdatedAt, dispatch, retry]);
+
+  const activeError = query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : view ? null : lastError;
+  const error = activeError?.message ?? null;
+  const errorCode = activeError instanceof ApiError ? String(activeError.status || 'OFF') : '500';
+  return { view, connection, paused, error, errorCode, retry };
+}

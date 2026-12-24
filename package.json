@@ -1,0 +1,23 @@
+{
+  "name": "krikbuzz-live",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix server run dev",
+    "dev:web": "npm --prefix client run dev",
+    "build": "npm --prefix server run build && npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "test": "npm --prefix server test && playwright test --project=uat",
+    "test:unit": "npm --prefix server test",
+    "test:playwright": "playwright test",
+    "test:uat": "playwright test --project=uat",
+    "test:backend": "playwright test --project=backend",
+    "load": "npm --prefix server run load --",
+    "migrate": "npm --prefix server run migrate"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

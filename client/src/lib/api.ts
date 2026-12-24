@@ -1,0 +1,76 @@
+import type { ChatMessageView, InningsSummaryView, LeaderboardEntry, MatchDetail, Session, TeamSide, TeamVoteKind, TeamVoteSnapshot, User } from '@/types/api';
+
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
+export class ApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+function friendlyError(status: number, serverMessage?: unknown): string {
+  if (status === 0) return 'We lost the connection to the score desk. Check your connection and try again.';
+  if (status === 400) return 'That request did not go through. Check the details and try again.';
+  if (status === 401 && typeof serverMessage === 'string') return serverMessage;
+  if (status === 401) return 'Your sign-in has expired. Log in again to rejoin the match.';
+  if (status === 403) return 'You cannot use that match feature right now.';
+  if (status === 404) return 'We could not find that match detail. Refresh and try again.';
+  if (status === 409) return 'That play has changed. Refresh the match and try again.';
+  if (status === 429) return 'There have been a few too many requests. Take a short breather and try again.';
+  if (status >= 500) return 'The live score desk is having a brief interruption. Your match is safe; try again shortly.';
+  return 'That did not go as planned. Please try again.';
+}
+
+async function request<T>(path: string, options: { token?: string; body?: unknown } = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api${path}`, {
+      method: options.body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new ApiError(0, 'Can’t reach the server. Check your connection and try again.');
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    throw new ApiError(res.status, friendlyError(res.status, data?.message));
+  }
+  return data as T;
+}
+
+export const api = {
+  match: (id: string) => request<MatchDetail>(`/matches/${encodeURIComponent(id)}`),
+  commentary: (id: string, since: number, cycle: number) =>
+    request<{ commentary: { seq: number; text: string }[] }>(
+      `/matches/${encodeURIComponent(id)}/commentary?since=${since}&cycle=${cycle}`,
+    ),
+  signup: (body: { email: string; password: string; name: string }) => request<Session>('/auth/signup', { body }),
+  login: (body: { email: string; password: string }) => request<Session>('/auth/login', { body }),
+  me: (token: string) => request<{ user: User }>('/auth/me', { token }),
+  leaderboard: (id: string) =>
+    request<{ cycle: number; leaderboard: LeaderboardEntry[] }>(`/matches/${encodeURIComponent(id)}/leaderboard`),
+  teamVotes: (id: string, token?: string) => request<TeamVoteSnapshot>(`/matches/${encodeURIComponent(id)}/team-votes`, { token }),
+  voteTeam: (id: string, token: string, kind: TeamVoteKind, team: TeamSide) =>
+    request<TeamVoteSnapshot>(`/matches/${encodeURIComponent(id)}/team-votes`, { token, body: { kind, team } }),
+  inningsSummaries: (id: string) =>
+    request<{ cycle: number; summaries: InningsSummaryView[] }>(`/matches/${encodeURIComponent(id)}/summaries`),
+  predict: (id: string, token: string, body: { innings: number; over: number; bucket: '0-5' | '6-10' | '11+' }) =>
+    request<{ prediction: { over: number; bucket: string }; cycle: number }>(
+      `/matches/${encodeURIComponent(id)}/predictions`,
+      { token, body },
+    ),
+  chatHistory: (id: string) => request<{ messages: ChatMessageView[] }>(`/matches/${encodeURIComponent(id)}/chat`),
+  sendChat: (id: string, token: string, text: string) =>
+    request<{ message: ChatMessageView }>(`/matches/${encodeURIComponent(id)}/chat`, { token, body: { text } }),
+  ask: (id: string, token: string, question: string) =>
+    request<{ answer: string }>(`/matches/${encodeURIComponent(id)}/ask`, { token, body: { question } }),
+  simulate: (id: string, token: string, body: { action: 'start' | 'stop' | 'reset' | 'speed'; intervalMs?: number }) =>
+    request<{ simulator: { running: boolean; intervalMs: number } }>(
+      `/matches/${encodeURIComponent(id)}/simulate`,
+      { token, body },
+    ),
+};

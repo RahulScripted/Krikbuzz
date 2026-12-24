@@ -1,0 +1,229 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { useLoginMutation, useSignupMutation } from '@/hooks/useQueries';
+import { CricketError } from '@/ui/cricket-error';
+
+type Mode = 'login' | 'signup';
+type FieldErrors = { name?: string; email?: string; password?: string };
+
+const label = 'flex flex-col gap-1.5 text-[0.82rem] font-semibold';
+const input =
+  'rounded-md border border-line-strong bg-white p-2.5 text-[0.9rem] font-normal text-ink placeholder:text-[#9aa3a0] focus:border-brand focus:outline-none disabled:bg-[#f6f8f7]';
+const linkBtn = 'cursor-pointer border-0 bg-transparent p-0 text-[0.82rem] font-bold text-brand hover:underline';
+
+/** Split-screen sign-in page. One form for log in and account creation. */
+export function LoginPage() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const loginMutation = useLoginMutation();
+  const signupMutation = useSignupMutation();
+
+  const [mode, setMode] = useState<Mode>(params.get('mode') === 'signup' ? 'signup' : 'login');
+  const [remember, setRemember] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [fields, setFields] = useState({ name: '', email: '', password: '' });
+  const [passwordVisible, setPasswordVisible] = useState(false);
+
+  const signup = mode === 'signup';
+  const active = signup ? signupMutation : loginMutation;
+  const busy = active.isPending;
+  const failure = active.error instanceof Error ? active.error.message : null;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setErrors((previous) => ({
+        ...previous,
+        name: signup && fields.name && !/^[\p{L}\p{M}\p{N} .'-]{2,50}$/u.test(fields.name.trim())
+          ? 'Use 2–50 letters, numbers, spaces, apostrophes, periods, or hyphens.'
+          : undefined,
+        email: fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())
+          ? 'Enter a valid email address.'
+          : undefined,
+        password: fields.password && fields.password.length < 8
+          ? 'The password needs at least 8 characters.'
+          : undefined,
+      }));
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [fields, signup]);
+
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setErrors({});
+    loginMutation.reset();
+    signupMutation.reset();
+  };
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const name = fields.name.trim();
+    const email = fields.email.trim();
+    const password = fields.password;
+
+    const next: FieldErrors = {};
+    if (signup && !/^[\p{L}\p{M}\p{N} .'-]{2,50}$/u.test(name)) {
+      next.name = 'Use 2–50 letters, numbers, spaces, apostrophes, periods, or hyphens.';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.';
+    if (password.length < 8) next.password = 'The password needs at least 8 characters.';
+    setErrors(next);
+    if (Object.keys(next).length > 0) return;
+
+    try {
+      if (signup) await signupMutation.mutateAsync({ name, email, password });
+      else await loginMutation.mutateAsync({ email, password });
+      navigate('/');
+    } catch {
+      // The message from the server shows under the form.
+    }
+  };
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1180px] flex-1 px-3 py-4">
+      <div className="grid w-full overflow-hidden rounded-xl border border-line bg-white md:grid-cols-2">
+        {/* Form panel */}
+        <div className="flex items-center justify-center p-6 sm:p-10">
+          <div className="flex w-full max-w-[380px] animate-fade-up flex-col gap-6">
+            <p className="text-[1.3rem] font-extrabold tracking-[-0.03em] text-brand">
+              krik<span className="text-ink">buzz</span>
+            </p>
+
+            <div>
+              <h1 className="text-[1.5rem] font-extrabold tracking-tight text-ink">
+                {signup ? 'Create your account' : 'Welcome back!'}
+              </h1>
+              <p className="mt-1 text-[0.86rem] text-muted">
+                {signup
+                  ? 'Sign up with your email address to join the match chat.'
+                  : 'Sign in by entering the information below.'}
+              </p>
+            </div>
+
+            <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+              {signup && (
+                <label className={label}>
+                  Full name
+                  <input
+                    className={input}
+                    name="name"
+                    type="text"
+                    autoComplete="name"
+                    placeholder="Your name"
+                    maxLength={50}
+                    pattern="[\p{L}\p{M}\p{N} .'-]{2,50}"
+                    value={fields.name}
+                    onChange={(e) => setFields((current) => ({ ...current, name: e.target.value }))}
+                    disabled={busy}
+                    aria-invalid={Boolean(errors.name)}
+                  />
+                  {errors.name && <small className="font-semibold text-danger">{errors.name}</small>}
+                </label>
+              )}
+
+              <label className={label}>
+                Email Address
+                <input
+                  className={input}
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="email@example.com"
+                  value={fields.email}
+                  onChange={(e) => setFields((current) => ({ ...current, email: e.target.value }))}
+                  disabled={busy}
+                  aria-invalid={Boolean(errors.email)}
+                />
+                {errors.email && <small className="font-semibold text-danger">{errors.email}</small>}
+              </label>
+
+              <label className={label}>
+                Password
+                <div className="relative">
+                  <input
+                    className={`${input} w-full pr-11`}
+                    name="password"
+                    type={passwordVisible ? 'text' : 'password'}
+                    autoComplete={signup ? 'new-password' : 'current-password'}
+                    placeholder="••••••••••••"
+                    value={fields.password}
+                    onChange={(e) => setFields((current) => ({ ...current, password: e.target.value }))}
+                    disabled={busy}
+                    aria-invalid={Boolean(errors.password)}
+                  />
+                  <button
+                    type="button"
+                    className="absolute inset-y-0 right-2 inline-flex w-8 items-center justify-center text-muted transition-colors hover:text-brand-dark"
+                    onClick={() => setPasswordVisible((visible) => !visible)}
+                    aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                    aria-pressed={passwordVisible}
+                    disabled={busy}
+                  >
+                    {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
+                {errors.password ? (
+                  <small className="font-semibold text-danger">{errors.password}</small>
+                ) : (
+                  signup && <small className="font-normal text-muted">At least 8 characters.</small>
+                )}
+              </label>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="flex cursor-pointer items-center gap-2 text-[0.82rem] font-normal text-ink">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-[#009270]"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                    disabled={busy}
+                  />
+                  Remember Me
+                </label>
+                <a className={linkBtn} href="mailto:hello@krikbuzz.live?subject=Password%20reset">
+                  Forgotten password
+                </a>
+              </div>
+
+              {failure && (
+                <CricketError title={signup ? 'We could not finish creating your account' : 'We could not sign you in'}>
+                  {failure}
+                </CricketError>
+              )}
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-2 rounded-md border border-brand bg-brand px-4 text-[0.88rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {busy ? 'Please wait…' : signup ? 'Create account' : 'Continue'}
+              </button>
+            </form>
+
+            <p className="text-center text-[0.82rem] text-muted">
+              {signup ? 'Already have an account?' : "Don't have an account?"}{' '}
+              <button type="button" className={linkBtn} onClick={() => switchMode(signup ? 'login' : 'signup')}>
+                {signup ? 'Log in here' : 'Create one here'}
+              </button>
+              .
+            </p>
+          </div>
+        </div>
+
+        {/* Image panel */}
+        <div className="relative hidden md:block">
+          <img
+            src="/login-stadium.jpg"
+            alt="A cricket stadium under floodlights in the evening."
+            className="h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-black/5 to-transparent" />
+          <p className="absolute bottom-5 left-6 max-w-[80%] text-[0.82rem] font-semibold text-white/95 drop-shadow">
+            Every ball, every over, live with other fans.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

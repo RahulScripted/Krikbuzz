@@ -1,0 +1,156 @@
+@layer theme, base, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/preflight.css' layer(base);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Krikbuzz design tokens: use them as bg-brand, text-ink, border-line, … */
+@theme {
+  --color-brand: #009270;
+  --color-brand-dark: #007358;
+  --color-brand-soft: #e6f4f0;
+  --color-page: #e3e6e3;
+  --color-line: #e3e6e3;
+  --color-line-strong: #cdd2cd;
+  --color-ink: #1f2937;
+  --color-muted: #5f6368;
+  --color-ticker: #4a4a4a;
+  --color-ticker-dark: #3b3b3b;
+  --color-danger: #d93025;
+  --color-gold: #ffcc00;
+  --color-hero: #0d3470;
+
+  --font-sans: 'Archivo Variable', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --shadow-hero: 0 10px 26px rgba(13, 52, 112, 0.24);
+
+  --animate-dot: cb-pulse 1.8s infinite;
+  --animate-flip: cb-flip 0.3s cubic-bezier(0.22, 0.61, 0.36, 1);
+  --animate-fade-up: cb-fade-up 0.32s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  --animate-pop: cb-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-rise: cb-rise 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-rise-up: cb-rise-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes cb-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
+  70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+}
+
+@keyframes cb-flip {
+  from { transform: translateY(-5px); opacity: 0.45; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes cb-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cb-dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cb-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cb-rise-up {
+  from { transform: translateY(130%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes cb-rise {
+  from { transform: translate(-50%, 120%); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+@keyframes cb-pop {
+  from { transform: translate(-50%, 16px) scale(0.94); opacity: 0; }
+  to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+}
+
+/* Chart animation: draw a line, grow a bar, fade an area. */
+@keyframes cb-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+.cb-draw {
+  stroke-dasharray: 1;
+  animation: cb-draw 0.9s ease-out both;
+}
+
+@keyframes cb-bar-grow {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+.cb-bar-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: cb-bar-grow 0.45s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes cb-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.cb-fade {
+  animation: cb-fade 0.6s ease-out both;
+}
+
+@keyframes cb-bar-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.cb-bar-x {
+  transform-origin: left;
+  animation: cb-bar-x 0.6s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+dialog.player-dialog[open] {
+  animation: cb-dialog-in 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+dialog.player-dialog[open]::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  animation: cb-backdrop-in 0.24s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
