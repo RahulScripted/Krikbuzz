@@ -27,7 +27,7 @@ const SITE_PROMPT = [
 ].join('\n');
 
 const DEVELOPER_QUESTION =
-  /who\s+(made|built|created|developed)|developer|creator|author|owner|rahul\s*goswami|about\s+(you|yourself)|your\s+(maker|developer)/;
+  /who\s+(made|make|built|build|created|create|developed?|dev|coded?|wrote|designed|owns?)|developer|creator|author|owner|rahul\s*goswami|about\s+(you|yourself)|your\s+(maker|developer)|made\s+by|built\s+by|developed\s+by/;
 
 function isGreeting(question: string): boolean {
   return /^(hi+|hey+|hello+|helo|hlw|hlo|yo|namaste|good\s+(morning|afternoon|evening))\b/i.test(question.trim());

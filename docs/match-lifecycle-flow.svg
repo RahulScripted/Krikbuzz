@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 340" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#009270"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="340" rx="16" fill="#f4f7f5"/>
+  <rect width="1120" height="58" rx="16" fill="#0b2a22"/>
+  <rect y="30" width="1120" height="28" fill="#0b2a22"/>
+  <text x="28" y="36" fill="#ffffff" font-size="20" font-weight="800">Match Lifecycle, Toss &amp; Celebration Flow</text>
+
+  <!-- Boxes -->
+  <rect x="28" y="120" width="150" height="96" rx="12" fill="#071a15" stroke="#ffcc00" stroke-width="2"/>
+  <text x="103" y="152" text-anchor="middle" fill="#ffcc00" font-size="12" font-weight="800">1. MATCH WON</text>
+  <text x="103" y="172" text-anchor="middle" fill="#ffffff" font-size="11">Full-screen overlay</text>
+  <text x="103" y="188" text-anchor="middle" fill="#7fe0c0" font-size="11" font-weight="700">2 min celebration</text>
+  <text x="103" y="204" text-anchor="middle" fill="#cbd5e1" font-size="10">ParticleRays + Confetti</text>
+
+  <line x1="178" y1="168" x2="206" y2="168" stroke="#009270" stroke-width="2.2" marker-end="url(#ma)"/>
+
+  <rect x="210" y="120" width="150" height="96" rx="12" fill="#ffffff" stroke="#009270" stroke-width="1.8"/>
+  <text x="285" y="152" text-anchor="middle" fill="#007358" font-size="12" font-weight="800">2. ANNOUNCEMENT</text>
+  <text x="285" y="172" text-anchor="middle" fill="#1e293b" font-size="11">Next cycle starts</text>
+  <text x="285" y="188" text-anchor="middle" fill="#009270" font-size="11" font-weight="700">1 min countdown</text>
+  <text x="285" y="204" text-anchor="middle" fill="#64748b" font-size="10">Shown in commentary</text>
+
+  <line x1="360" y1="168" x2="388" y2="168" stroke="#009270" stroke-width="2.2" marker-end="url(#ma)"/>
+
+  <rect x="392" y="120" width="156" height="96" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="470" y="152" text-anchor="middle" fill="#92400e" font-size="12" font-weight="800">3. TOSS DECISION</text>
+  <text x="470" y="172" text-anchor="middle" fill="#1e293b" font-size="11">Winner picks bat/field</text>
+  <text x="470" y="188" text-anchor="middle" fill="#b45309" font-size="11" font-weight="700">4 min pre-match wait</text>
+  <text x="470" y="204" text-anchor="middle" fill="#78350f" font-size="10">WS toss event + banner</text>
+
+  <line x1="548" y1="168" x2="576" y2="168" stroke="#009270" stroke-width="2.2" marker-end="url(#ma)"/>
+
+  <rect x="580" y="120" width="156" height="96" rx="12" fill="#e6f4f0" stroke="#009270" stroke-width="1.8"/>
+  <text x="658" y="152" text-anchor="middle" fill="#065f46" font-size="12" font-weight="800">4. LIVE PLAY</text>
+  <text x="658" y="172" text-anchor="middle" fill="#1e293b" font-size="11">Opening batters + bowler</text>
+  <text x="658" y="188" text-anchor="middle" fill="#007358" font-size="11" font-weight="700">1 ball / SIM_INTERVAL_MS</text>
+  <text x="658" y="204" text-anchor="middle" fill="#475569" font-size="10">Over 1 shows crease pair</text>
+
+  <line x1="736" y1="168" x2="764" y2="168" stroke="#009270" stroke-width="2.2" marker-end="url(#ma)"/>
+
+  <rect x="768" y="120" width="156" height="96" rx="12" fill="#0b2a22" stroke="#009270" stroke-width="1.8"/>
+  <text x="846" y="152" text-anchor="middle" fill="#7fe0c0" font-size="12" font-weight="800">5. TIMEOUTS</text>
+  <text x="846" y="172" text-anchor="middle" fill="#ffffff" font-size="11">Strategic Timeout</text>
+  <text x="846" y="188" text-anchor="middle" fill="#7fe0c0" font-size="11" font-weight="700">After Ov 6 &amp; Ov 14</text>
+  <text x="846" y="204" text-anchor="middle" fill="#cbd5e1" font-size="10">Rolling Counter banner</text>
+
+  <line x1="924" y1="168" x2="952" y2="168" stroke="#009270" stroke-width="2.2" marker-end="url(#ma)"/>
+
+  <rect x="956" y="120" width="136" height="96" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+  <text x="1024" y="152" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="800">6. INNINGS BRK</text>
+  <text x="1024" y="172" text-anchor="middle" fill="#1e293b" font-size="11">1st inn summary</text>
+  <text x="1024" y="188" text-anchor="middle" fill="#1d4ed8" font-size="11" font-weight="700">1 min break</text>
+  <text x="1024" y="204" text-anchor="middle" fill="#475569" font-size="10">Then 2nd inn chase</text>
+
+  <!-- Loop arrow -->
+  <path d="M 1024 216 L 1024 276 Q 1024 286 1014 286 L 113 286 Q 103 286 103 276 L 103 224" fill="none" stroke="#009270" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#ma)"/>
+  <text x="560" y="278" text-anchor="middle" fill="#007358" font-size="11" font-weight="700">Match completes → Loops cleanly back to Victory Celebration (total 5 min pre-match window: 1m announcement + 4m post-toss)</text>
+</svg>

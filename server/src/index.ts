@@ -34,9 +34,17 @@ async function main() {
     bus,
     new GeminiAssistant(config.GEMINI_API_KEY, config.GEMINI_MODEL, config.GROQ_API_KEY),
   );
-  const app = createApp({ config, db, matches, simulators, social });
+  let hub: WsHub;
+  const app = createApp({
+    config,
+    db,
+    matches,
+    simulators,
+    social,
+    getOnlineCount: (matchId) => hub?.count(matchId) ?? 0,
+  });
   const server = http.createServer(app);
-  const hub = new WsHub(matches, bus);
+  hub = new WsHub(matches, bus);
   hub.attach(server);
   await new Promise<void>((resolve) => server.listen(config.PORT, resolve));
   console.log(`[server] ${config.APP_ENV} listening on http://localhost:${config.PORT}`);
@@ -71,11 +79,11 @@ process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
     console.error(`[server] dropped connection (${error.code}), still running`);
     return;
   }
-  console.error('[server] uncaught exception:', error);
+  console.error('[server] uncaught exception:', error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error');
   process.exit(1);
 });
 
 main().catch((err) => {
-  console.error('[server] failed to start:', err instanceof Error ? err.message : err);
+  console.error('[server] failed to start:', err instanceof Error ? err.message : 'unknown error');
   process.exit(1);
 });

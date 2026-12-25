@@ -110,8 +110,9 @@ export class SocialService {
     if (res.rowCount) this.bus.emit('leaderboard', { matchId, cycle, innings, over, bucket: actual });
   }
 
-  async leaderboard(matchId: string) {
+  async leaderboard(matchId: string, scope: 'match' | 'all' = 'match') {
     const cycle = await this.cycleOf(matchId);
+    const params = scope === 'all' ? [matchId, LEADERBOARD_SIZE] : [matchId, cycle, LEADERBOARD_SIZE];
     const r = await this.db.query<{ userId: string; name: string; points: number; picks: number; scored: number; exact: number }>(
       `SELECT u.id AS "userId", u.name,
               COALESCE(SUM(p.points) FILTER (WHERE p.points IS NOT NULL), 0)::int AS points,
@@ -119,13 +120,13 @@ export class SocialService {
               COUNT(p.points)::int AS scored,
               COUNT(*) FILTER (WHERE p.points = 10)::int AS exact
        FROM predictions p JOIN users u ON u.id = p.user_id
-       WHERE p.match_id = $1 AND p.cycle = $2
+       WHERE p.match_id = $1 ${scope === 'all' ? '' : 'AND p.cycle = $2'}
        GROUP BY u.id, u.name
        ORDER BY points DESC, exact DESC, picks DESC, u.name ASC
-       LIMIT $3`,
-      [matchId, cycle, LEADERBOARD_SIZE],
+       LIMIT $${scope === 'all' ? 2 : 3}`,
+      params,
     );
-    return { cycle, leaderboard: r.rows.map((row, i): LeaderboardRow => ({ rank: i + 1, ...row })) };
+    return { cycle, scope, leaderboard: r.rows.map((row, i): LeaderboardRow => ({ rank: i + 1, ...row })) };
   }
 
   /** The picks of one fan for this cycle, so the client can show them. */

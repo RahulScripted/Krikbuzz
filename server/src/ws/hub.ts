@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Bus, DelayReason } from '../lib/bus.js';
+import type { Bus, DelayReason, TossEvent } from '../lib/bus.js';
 import type { BallMessage } from '../match/messages.js';
 
 const HEARTBEAT_MS = 30_000;
@@ -14,6 +14,7 @@ export interface BallSource {
   isPaused(matchId: string): boolean;
   ballsSince(matchId: string, since: number): Promise<BallMessage[]>;
   delay(matchId: string): { reason: DelayReason; endsAt: string } | null;
+  toss?(matchId: string): TossEvent | null;
 }
 
 interface Fan {
@@ -44,6 +45,7 @@ export class WsHub {
     bus.on('cycle', ({ matchId, cycle }) => this.broadcast(matchId, { type: 'cycle', matchId, cycle }));
     bus.on('status', ({ matchId, paused }) => this.broadcast(matchId, { type: 'status', matchId, paused }));
     bus.on('delay', ({ matchId, reason, endsAt }) => this.broadcast(matchId, { type: 'delay', matchId, reason, endsAt }));
+    bus.on('toss', (toss) => this.broadcast(toss.matchId, { type: 'toss', ...toss }));
     bus.on('overIntro', (intro) => this.broadcast(intro.matchId, intro));
     bus.on('batterIntro', (intro) => this.broadcast(intro.matchId, intro));
     bus.on('chat', (message) => this.broadcast(message.matchId, message));
@@ -107,6 +109,7 @@ export class WsHub {
       lastSeq,
       paused: this.balls.isPaused(matchId),
       delay: this.balls.delay(matchId),
+      toss: this.balls.toss?.(matchId) ?? null,
     }));
     try {
       for (const ball of await this.balls.ballsSince(matchId, fan.cursor)) deliver(fan, ball);

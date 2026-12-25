@@ -3,7 +3,7 @@ import {
   type BallRecord, type Delivery, type MatchState, type Player, type Squads, type Team,
 } from '../cricket/engine.js';
 import { buildScorecard } from '../cricket/scorecard.js';
-import type { Bus, DelayReason } from '../lib/bus.js';
+import type { Bus, DelayReason, TossEvent } from '../lib/bus.js';
 import { notFound } from '../lib/http.js';
 import { withTransaction, type Db } from '../db/pool.js';
 import { rowToRecord, toBallMessage, type BallMessage, type BallRow, type OverIntroMessage } from './messages.js';
@@ -32,6 +32,7 @@ interface LiveMatch {
   cycleBalls: StoredBall[]; // every ball of the current cycle
   recent: BallMessage[]; // ring buffer of the latest messages, ascending seq
   delay: { reason: DelayReason; endsAt: string } | null; // break now running, for fans who join late
+  toss: TossEvent | null; // current cycle toss & pre-match announcement
 }
 
 export class MatchService {
@@ -95,6 +96,7 @@ export class MatchService {
       cycleBalls,
       recent,
       delay: null,
+      toss: null,
     });
   }
 
@@ -258,6 +260,27 @@ export class MatchService {
     return live.delay;
   }
 
+  /** Current cycle team names for pre-match announcements and toss. */
+  teamNamesOf(matchId: string): { A: string; B: string; cycle: number } {
+    const live = this.get(matchId);
+    return { A: live.teamNames.A, B: live.teamNames.B, cycle: live.state.cycle };
+  }
+
+  /** Records and broadcasts the pre-match toss result. */
+  announceToss(matchId: string, event: Omit<TossEvent, 'matchId'>): TossEvent {
+    const full: TossEvent = { matchId, ...event };
+    this.get(matchId).toss = full;
+    this.bus.emit('toss', full);
+    return full;
+  }
+
+  /** Returns the current cycle's toss info, if available. */
+  toss(matchId: string): TossEvent | null {
+    const live = this.get(matchId);
+    if (!live.toss || live.toss.cycle !== live.state.cycle) return null;
+    return live.toss;
+  }
+
   /** What the next delivery will carry, so the simulator can pace it and know about a free hit. */
   phase(matchId: string): { innings: 1 | 2; over: number; freeHit: boolean; done: boolean } {
     const live = this.get(matchId);
@@ -282,6 +305,7 @@ export class MatchService {
     live.state = newMatch(cycle, live.oversPerInnings, live.squads);
     live.cycleBalls = [];
     live.delay = null;
+    live.toss = null;
     this.bus.emit('cycle', { matchId, cycle });
     await this.prune(matchId, cycle).catch((err) => console.error('[match] prune failed:', err.message));
     return cycle;

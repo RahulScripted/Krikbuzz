@@ -44,6 +44,6 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: 'bad_request', message: 'Body is not valid JSON' });
     return;
   }
-  console.error('[http] unhandled error:', err);
+  console.error('[http] unhandled error:', err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error');
   res.status(500).json({ error: 'internal', message: 'Something went wrong' });
 };

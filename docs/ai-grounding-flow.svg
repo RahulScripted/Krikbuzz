@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 320" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+    </marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#009270"/>
+    </marker>
+  </defs>
+  <rect width="1000" height="320" rx="16" fill="#f4f7f5"/>
+  <rect width="1000" height="58" rx="16" fill="#0b2a22"/>
+  <rect y="30" width="1000" height="28" fill="#0b2a22"/>
+  <text x="28" y="36" fill="#ffffff" font-size="20" font-weight="800">AI Grounding &amp; Circuit Breaker Flow</text>
+
+  <rect x="30" y="106" width="150" height="82" rx="10" fill="#e6f4f0" stroke="#009270" stroke-width="1.6"/>
+  <text x="105" y="138" text-anchor="middle" fill="#0b2a22" font-size="12" font-weight="800">POST /ask</text>
+  <text x="105" y="156" text-anchor="middle" fill="#334155" font-size="10">Logged-in fan question</text>
+  <text x="105" y="172" text-anchor="middle" fill="#007358" font-size="10">Text question input</text>
+
+  <line x1="180" y1="147" x2="216" y2="147" stroke="#009270" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="220" y="106" width="170" height="82" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.6"/>
+  <text x="305" y="138" text-anchor="middle" fill="#1e3a8a" font-size="12" font-weight="800">Intent + DB Facts</text>
+  <text x="305" y="156" text-anchor="middle" fill="#334155" font-size="10">Query stored balls &amp; cards</text>
+  <text x="305" y="172" text-anchor="middle" fill="#dc2626" font-size="10">Unknown → Refuse safely</text>
+
+  <line x1="390" y1="147" x2="426" y2="147" stroke="#7c3aed" stroke-width="2" marker-end="url(#ai)"/>
+
+  <rect x="430" y="106" width="170" height="82" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.6"/>
+  <text x="515" y="136" text-anchor="middle" fill="#9a3412" font-size="12" font-weight="800">Circuit Breaker</text>
+  <text x="515" y="154" text-anchor="middle" fill="#475569" font-size="10">3 failures → Open 30s</text>
+  <text x="515" y="170" text-anchor="middle" fill="#9a3412" font-size="10">Skip LLM when open</text>
+
+  <line x1="600" y1="147" x2="636" y2="147" stroke="#7c3aed" stroke-width="2" marker-end="url(#ai)"/>
+
+  <rect x="640" y="106" width="160" height="82" rx="10" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.6"/>
+  <text x="720" y="136" text-anchor="middle" fill="#5b21b6" font-size="12" font-weight="800">Gemini / Groq</text>
+  <text x="720" y="154" text-anchor="middle" fill="#475569" font-size="10">Rephrase facts only</text>
+  <text x="720" y="170" text-anchor="middle" fill="#5b21b6" font-size="10">Never blocks live feed</text>
+
+  <line x1="800" y1="147" x2="836" y2="147" stroke="#009270" stroke-width="2" marker-end="url(#ag)"/>
+
+  <rect x="840" y="106" width="130" height="82" rx="10" fill="#e6f4f0" stroke="#009270" stroke-width="1.6"/>
+  <text x="905" y="136" text-anchor="middle" fill="#065f46" font-size="12" font-weight="800">safeRewrite</text>
+  <text x="905" y="154" text-anchor="middle" fill="#334155" font-size="10">Verify all numbers</text>
+  <text x="905" y="170" text-anchor="middle" fill="#065f46" font-size="10">No hallucinated stats</text>
+
+  <!-- Fallback path -->
+  <path d="M 515 188 L 515 246 L 905 246 L 905 196" fill="none" stroke="#ea580c" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#ag)"/>
+  <rect x="595" y="232" width="230" height="28" rx="6" fill="#fff7ed" stroke="#ea580c"/>
+  <text x="710" y="250" text-anchor="middle" fill="#9a3412" font-size="11" font-weight="700">Deterministic local fact answer fallback</text>
+</svg>

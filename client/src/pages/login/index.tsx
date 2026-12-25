@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useLoginMutation, useSignupMutation } from '@/hooks/useQueries';
+import { api } from '@/lib/api';
 import { CaptchaCanvas, generateCaptchaCode } from '@/ui/captcha';
 import { CricketError } from '@/ui/cricket-error';
 
@@ -27,6 +28,13 @@ export function LoginPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [captcha, setCaptcha] = useState(() => generateCaptchaCode());
   const [captchaAnswer, setCaptchaAnswer] = useState('');
+  const [pendingAdminToken, setPendingAdminToken] = useState<string | null>(null);
+  const [birthday, setBirthday] = useState('');
+  const [dobDay, setDobDay] = useState('');
+  const [dobMonth, setDobMonth] = useState('');
+  const [dobYear, setDobYear] = useState('');
+  const [securityError, setSecurityError] = useState<string | null>(null);
+  const [verifyingDob, setVerifyingDob] = useState(false);
 
   const signup = mode === 'signup';
   const active = signup ? signupMutation : loginMutation;
@@ -87,8 +95,8 @@ export function LoginPage() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.';
     if (signup && password.length < 8) next.password = 'The password needs at least 8 characters.';
     if (!signup && !password) next.password = 'Enter your password.';
-    if (captchaAnswer.trim() !== captcha) {
-      next.captcha = 'Enter the exact characters shown in the image.';
+    if (captchaAnswer.trim().toLowerCase() !== captcha.toLowerCase()) {
+      next.captcha = 'Enter the characters shown in the image.';
     }
     setErrors(next);
     if (Object.keys(next).length > 0) {
@@ -100,36 +108,182 @@ export function LoginPage() {
     }
 
     try {
-      if (signup) await signupMutation.mutateAsync({ name, email, password });
-      else await loginMutation.mutateAsync({ email, password });
+      const session = signup
+        ? await signupMutation.mutateAsync({ name, email, password })
+        : await loginMutation.mutateAsync({ email, password });
+      if (session.user.role === 'admin') {
+        setPendingAdminToken(session.token);
+        setBirthday('');
+        setDobDay('');
+        setDobMonth('');
+        setDobYear('');
+        setSecurityError(null);
+        return;
+      }
       navigate('/');
     } catch {
       resetForm();
     }
   };
 
+  const verifyBirthday = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!pendingAdminToken || !birthday.trim()) {
+      setSecurityError('Please enter your birthday date.');
+      return;
+    }
+    setVerifyingDob(true);
+    setSecurityError(null);
+    try {
+      await api.verifyAdminBirthday(pendingAdminToken, birthday.trim());
+      const adminUrl = (import.meta.env.VITE_ADMIN_URL as string | undefined) || 'http://localhost:5174';
+      window.location.href = `${adminUrl}?token=${encodeURIComponent(pendingAdminToken)}`;
+    } catch (err) {
+      setSecurityError(err instanceof Error ? err.message : 'Incorrect birthday date. Please try again.');
+    } finally {
+      setVerifyingDob(false);
+    }
+  };
+
+  if (pendingAdminToken) {
+    return (
+      <div className="mx-auto flex w-full max-w-[1180px] flex-1 px-3 py-4">
+        <div className="grid w-full overflow-hidden rounded-xl border border-line bg-white md:grid-cols-2">
+          <div className="flex items-center justify-center p-5 sm:p-8">
+            <form onSubmit={verifyBirthday} className="flex w-full max-w-[380px] animate-fade-up flex-col gap-4">
+              <p className="text-[1.25rem] font-extrabold tracking-[-0.03em] text-brand">
+                krik<span className="text-ink">buzz</span>
+              </p>
+              <div>
+                <h1 className="text-[1.35rem] font-extrabold tracking-tight text-ink">Security verification</h1>
+                <p className="mt-1 text-[0.84rem] text-muted">
+                  Answer your security question before entering the admin dashboard.
+                </p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[0.82rem] font-semibold text-ink">What is your birthday date?</span>
+                <div className="grid grid-cols-3 gap-2">
+                  <select
+                    aria-label="Birth day"
+                    value={dobDay}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDobDay(next);
+                      setBirthday(next && dobMonth && dobYear ? `${dobYear}-${dobMonth}-${next}` : '');
+                      setSecurityError(null);
+                    }}
+                    disabled={verifyingDob}
+                    required
+                    className={`${input} cursor-pointer px-2.5 text-[0.85rem]`}
+                  >
+                    <option value="">Day</option>
+                    {Array.from({ length: 31 }, (_, i) => {
+                      const v = String(i + 1).padStart(2, '0');
+                      return <option key={v} value={v}>{v}</option>;
+                    })}
+                  </select>
+                  <select
+                    aria-label="Birth month"
+                    value={dobMonth}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDobMonth(next);
+                      setBirthday(dobDay && next && dobYear ? `${dobYear}-${next}-${dobDay}` : '');
+                      setSecurityError(null);
+                    }}
+                    disabled={verifyingDob}
+                    required
+                    className={`${input} cursor-pointer px-2.5 text-[0.85rem]`}
+                  >
+                    <option value="">Month</option>
+                    {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => {
+                      const v = String(i + 1).padStart(2, '0');
+                      return <option key={v} value={v}>{m}</option>;
+                    })}
+                  </select>
+                  <select
+                    aria-label="Birth year"
+                    value={dobYear}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      setDobYear(next);
+                      setBirthday(dobDay && dobMonth && next ? `${next}-${dobMonth}-${dobDay}` : '');
+                      setSecurityError(null);
+                    }}
+                    disabled={verifyingDob}
+                    required
+                    className={`${input} cursor-pointer px-2.5 text-[0.85rem]`}
+                  >
+                    <option value="">Year</option>
+                    {Array.from({ length: 77 }, (_, i) => {
+                      const y = String(2026 - i);
+                      return <option key={y} value={y}>{y}</option>;
+                    })}
+                  </select>
+                </div>
+              </div>
+              {securityError && (
+                <p className="rounded-md border border-danger/25 bg-red-50 px-3 py-2 text-[0.8rem] font-semibold text-danger" role="alert">
+                  {securityError}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={verifyingDob}
+                className="inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-2 rounded-md border border-brand bg-brand px-4 text-[0.88rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
+              >
+                {verifyingDob && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {verifyingDob ? 'Verifying…' : 'Verify & Continue'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPendingAdminToken(null);
+                  setBirthday('');
+                  setSecurityError(null);
+                  resetForm();
+                }}
+                className={`${linkBtn} self-center`}
+              >
+                Back to login
+              </button>
+            </form>
+          </div>
+          <div className="relative hidden md:block">
+            <img
+              src="/login-stadium.jpg"
+              alt="A cricket stadium under floodlights in the evening."
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-black/5 to-transparent" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-[1180px] flex-1 px-3 py-4">
       <div className="grid w-full overflow-hidden rounded-xl border border-line bg-white md:grid-cols-2">
         {/* Form panel */}
-        <div className="flex items-center justify-center p-6 sm:p-10">
-          <div className="flex w-full max-w-[380px] animate-fade-up flex-col gap-6">
-            <p className="text-[1.3rem] font-extrabold tracking-[-0.03em] text-brand">
+        <div className="flex items-center justify-center p-5 sm:p-7">
+          <div className="flex w-full max-w-[380px] animate-fade-up flex-col gap-3.5">
+            <p className="text-[1.25rem] font-extrabold tracking-[-0.03em] text-brand">
               krik<span className="text-ink">buzz</span>
             </p>
 
             <div>
-              <h1 className="text-[1.5rem] font-extrabold tracking-tight text-ink">
+              <h1 className="text-[1.4rem] font-extrabold tracking-tight text-ink">
                 {signup ? 'Create your account' : 'Welcome back!'}
               </h1>
-              <p className="mt-1 text-[0.86rem] text-muted">
+              <p className="mt-0.5 text-[0.84rem] text-muted">
                 {signup
                   ? 'Sign up with your email address to join the match chat.'
                   : 'Sign in by entering the information below.'}
               </p>
             </div>
 
-            <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
+            <form className="flex flex-col gap-2.5" onSubmit={submit} noValidate>
               {signup && (
                 <label className={label}>
                   Full name
@@ -204,44 +358,41 @@ export function LoginPage() {
                 </span>
               </label>
 
-              <div className="flex flex-col gap-2 rounded-md border border-line-strong bg-[#f7faf9] p-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold text-ink">
-                    <ShieldCheck size={15} className="shrink-0 text-brand" aria-hidden="true" />
-                    Security check
-                  </span>
-                  <span className="text-[0.68rem] font-normal text-muted">Case-sensitive</span>
+              <div className="flex flex-col gap-1.5 rounded-md border border-line-strong bg-[#f7faf9] p-2">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck size={14} className="shrink-0 text-brand" aria-hidden="true" />
+                  <span className="text-[0.76rem] font-semibold text-ink">Security check</span>
                 </div>
-                <div className="flex flex-col gap-2">
-                  <CaptchaCanvas
-                    code={captcha}
-                    disabled={busy}
-                    onRefresh={() => {
-                      setCaptcha(generateCaptchaCode());
-                      setCaptchaAnswer('');
-                      setErrors((previous) => ({ ...previous, captcha: undefined }));
-                    }}
-                  />
-                  <input
-                    type="text"
-                    value={captchaAnswer}
-                    onChange={(e) => {
-                      setCaptchaAnswer(e.target.value);
-                      setErrors((previous) => ({ ...previous, captcha: undefined }));
-                    }}
-                    placeholder="Type the characters above"
-                    aria-label="Captcha answer"
-                    aria-invalid={Boolean(errors.captcha)}
-                    autoComplete="off"
-                    maxLength={8}
-                    disabled={busy}
-                    className="h-11 w-full rounded-md border border-line-strong bg-white px-3 text-[0.9rem] font-semibold tracking-wider text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-[#9aa3a0] focus:border-brand focus:outline-none"
-                  />
-                </div>
+                <CaptchaCanvas
+                  code={captcha}
+                  disabled={busy}
+                  onRefresh={() => {
+                    setCaptcha(generateCaptchaCode());
+                    setCaptchaAnswer('');
+                    setErrors((previous) => ({ ...previous, captcha: undefined }));
+                  }}
+                />
+                <input
+                  type="text"
+                  value={captchaAnswer}
+                  onChange={(e) => {
+                    setCaptchaAnswer(e.target.value);
+                    setErrors((previous) => ({ ...previous, captcha: undefined }));
+                  }}
+                  placeholder="Type the characters above"
+                  aria-label="Captcha answer"
+                  aria-invalid={Boolean(errors.captcha)}
+                  autoComplete="off"
+                  maxLength={8}
+                  disabled={busy}
+                  className="h-9 w-full rounded-md border border-line-strong bg-white px-3 text-[0.86rem] font-semibold tracking-wider text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-[#9aa3a0] focus:border-brand focus:outline-none"
+                />
+                {errors.captcha && (
+                  <small className="text-[0.73rem] font-semibold leading-4 text-danger" aria-live="polite">
+                    {errors.captcha}
+                  </small>
+                )}
               </div>
-              <span className="relative block min-h-4" aria-live="polite">
-                {errors.captcha && <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.captcha}</small>}
-              </span>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-[0.82rem] font-normal text-ink">

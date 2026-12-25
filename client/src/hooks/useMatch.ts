@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LiveFeed } from '@/lib/feed';
 import { ApiError, api } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { addChat, addCommentary, appendBalls, loadCommentary, loadMatch, setBatterIntro, setConnection, setDelay, setOverIntro, setPaused } from '@/store/matchSlice';
+import { addChat, addCommentary, appendBalls, loadCommentary, loadMatch, setBatterIntro, setConnection, setDelay, setOverIntro, setPaused, setToss } from '@/store/matchSlice';
 import { useMatchQuery } from './useQueries';
 
 export function useMatch(matchId: string) {
@@ -41,6 +41,7 @@ export function useMatch(matchId: string) {
       onConnection: (state) => dispatch(setConnection(state)),
       onPaused: (value) => dispatch(setPaused(value)),
       onDelay: (value) => dispatch(setDelay(value)),
+      onToss: (value) => dispatch(setToss(value)),
       onReset: retry,
       onChat: (message) => dispatch(addChat(message)),
       onCommentary: (message) => dispatch(addCommentary(message)),

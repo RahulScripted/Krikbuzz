@@ -2,17 +2,22 @@ import { randomDelivery, type Rng } from '../cricket/outcomes.js';
 import { StaleStateError, type MatchService } from './service.js';
 
 const POLL_MS = 500; // how often a standby instance looks for new balls
-const STANDBY_TIMEOUT_MS = 240_000; // longer than the longest break, so a slow leader is not replaced
+const STANDBY_TIMEOUT_MS = 420_000; // longer than the longest break (5 min pre-match + buffer)
 const MAX_DEMO_GAP_MS = 5000;
 const BOWLER_INTRO_PAUSE_MS = 4000;
 const BOUNDARY_PAUSE_MS = 2500;
 const WICKET_PAUSE_MS = 5000;
 const INNINGS_BREAK_MS = 60_000;
 const IPL_STRATEGIC_TIMEOUT_MS = 150_000;
+const WIN_CELEBRATION_MS = 120_000; // 2 minutes full-screen celebration after a win
+const ANNOUNCEMENT_MS = 60_000; // 1 min match announcement before the toss
+const TOSS_WAIT_MS = 240_000; // 4 min after toss decision (5 min total before first ball)
+
+type PreMatchPhase = 'none' | 'celebrating' | 'announced' | 'tossed' | 'ready';
 
 /**
- * Drives the always-live demo match at a predictable pace. No match event inserts a
- * long pause: deliveries use the configured pace, with IPL timeouts and bowler introductions.
+ * Drives the always-live demo match at a predictable pace:
+ * win -> 2 min celebration -> next match announcement (1 min) -> toss -> 4 min wait -> first ball.
  * Several instances may run at once; only one bowls.
  */
 export class Simulator {
@@ -23,6 +28,8 @@ export class Simulator {
   private standby = true;
   private lastBallSeenAt = 0;
   private lastIntroKey: string | null = null;
+  private preMatchPhase: PreMatchPhase = 'none';
+  private pendingStartsAt: string | null = null;
 
   constructor(
     private matches: MatchService,
@@ -87,9 +94,39 @@ export class Simulator {
       if (this.standby ? await this.shouldTakeOver() : true) {
         this.standby = false;
         if (this.matches.isFinished(this.matchId)) {
-          await this.matches.startNextCycle(this.matchId);
-          next = this.intervalMs;
+          if (this.preMatchPhase !== 'celebrating') {
+            this.preMatchPhase = 'celebrating';
+            this.matches.announceDelay(this.matchId, 'celebration', WIN_CELEBRATION_MS);
+            next = WIN_CELEBRATION_MS;
+          } else {
+            await this.matches.startNextCycle(this.matchId);
+            this.lastIntroKey = null;
+            this.pendingStartsAt = new Date(Date.now() + ANNOUNCEMENT_MS + TOSS_WAIT_MS).toISOString();
+            this.preMatchPhase = 'announced';
+            this.matches.announceDelay(this.matchId, 'announcement', ANNOUNCEMENT_MS);
+            next = ANNOUNCEMENT_MS;
+          }
+        } else if (this.preMatchPhase === 'announced') {
+          const teams = this.matches.teamNamesOf(this.matchId);
+          const winner = this.rng() < 0.5 ? teams.A : teams.B;
+          const decision: 'bat' | 'field' = this.rng() < 0.5 ? 'bat' : 'field';
+          const startsAt = this.pendingStartsAt ?? new Date(Date.now() + TOSS_WAIT_MS).toISOString();
+          this.matches.announceToss(this.matchId, {
+            cycle: teams.cycle,
+            winner,
+            decision,
+            announcement: `Match ${teams.cycle}: ${teams.A} vs ${teams.B}. Captains are out in the middle for the toss.`,
+            summary: `${winner} won the toss and elected to ${decision} first.`,
+            startsAt,
+          });
+          this.preMatchPhase = 'tossed';
+          this.matches.announceDelay(this.matchId, 'toss', TOSS_WAIT_MS);
+          next = TOSS_WAIT_MS;
         } else {
+          if (this.preMatchPhase === 'tossed' || this.preMatchPhase === 'celebrating') {
+            this.preMatchPhase = 'ready';
+            this.pendingStartsAt = null;
+          }
           const before = this.matches.phase(this.matchId);
           const intro = this.matches.nextDeliveryIntro(this.matchId);
           const introKey = `${intro.cycle}-${intro.innings}-${intro.over}`;

@@ -47,13 +47,14 @@ export function Predictions({
 
   // Successfully submitted over prediction
   const [saved, setSaved] = useState<SavedPrediction | null>(null);
+  const [boardScope, setBoardScope] = useState<"match" | "all">("match");
 
   const nextOver = derived.thisOver.number + 1;
   const innings = derived.cards.at(-1)?.innings ?? 1;
 
   const board = useQuery({
-    queryKey: ["leaderboard", matchId],
-    queryFn: () => api.leaderboard(matchId),
+    queryKey: ["leaderboard", matchId, boardScope],
+    queryFn: () => api.leaderboard(matchId, boardScope),
     enabled: Boolean(user),
     placeholderData: (prev) => prev,
     refetchInterval: 10000,
@@ -615,6 +616,36 @@ export function Predictions({
       ===================================== */}
 
       <section className="w-full">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-1.5 text-[1.02rem] font-extrabold text-ink">
+            <Trophy size={16} className="text-brand" aria-hidden="true" />
+            Leaderboard
+          </h3>
+          <div className="inline-flex rounded-lg border border-line bg-white p-0.5" role="tablist" aria-label="Leaderboard scope">
+            {(
+              [
+                { id: "match", label: "This Match" },
+                { id: "all", label: "All Time" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={boardScope === opt.id}
+                onClick={() => setBoardScope(opt.id)}
+                className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+                  boardScope === opt.id
+                    ? "bg-brand text-white"
+                    : "text-muted hover:text-ink"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {board.isLoading ? (
           <div role="status" aria-label="Loading the leaderboard">
             <LeaderboardSkeleton />
@@ -637,12 +668,12 @@ export function Predictions({
         ) : scoredRows.length === 0 ? (
           <EmptyState
             compact
-            title="No winners on the board yet"
+            title={boardScope === "all" ? "No all-time winners yet" : "No winners on the board yet"}
             description="Lock a correct prediction to claim your spot on the leaderboard."
           />
         ) : (
           <LeaderboardCard
-            title="Match Leaderboard"
+            title={boardScope === "all" ? "All-Time Leaderboard" : "Match Leaderboard"}
             fromDate={new Date()}
             toDate={new Date()}
             currentUserId={user.id}

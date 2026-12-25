@@ -1,10 +1,9 @@
 import crypto from 'node:crypto';
 import { badRequest } from '../lib/http.js';
 
-const DEFAULT_AUTH_KEY = 'krikbuzz-live-auth-payload-key-v1';
-
 function deriveKey(secret?: string): Buffer {
-  return crypto.createHash('sha256').update(secret || DEFAULT_AUTH_KEY).digest();
+  if (!secret) throw new Error('Encryption key is not configured in environment variables.');
+  return crypto.createHash('sha256').update(secret).digest();
 }
 
 export function isEncryptedBody(body: unknown): boolean {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Trophy } from 'lucide-react';
+import { Trophy, X } from 'lucide-react';
 import CometDial from '@/components/comet-dial/CometDial';
 import Counter from '@/components/counter/Counter';
 import ParticleRays from '@/components/particle-rays/ParticleRays';
@@ -40,6 +40,8 @@ export function HeroBoard({ view, derived }: Props) {
   const { state, cards, names, result, freeHit } = derived;
   const delay = useAppSelector((s) => s.match.delay);
   const [showPotm, setShowPotm] = useState(false);
+  const [dismissedWinCycle, setDismissedWinCycle] = useState<number | null>(null);
+  const [celebrationLeft, setCelebrationLeft] = useState(0);
 
   // The winner shows first; the player of the match comes a little later.
   useEffect(() => {
@@ -51,8 +53,28 @@ export function HeroBoard({ view, derived }: Props) {
     return () => clearTimeout(timer);
   }, [result]);
 
+  useEffect(() => {
+    if (delay?.reason !== 'celebration') {
+      setCelebrationLeft(0);
+      return;
+    }
+    const tick = () => setCelebrationLeft(Math.max(0, Math.round((Date.parse(delay.endsAt) - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 500);
+    return () => clearInterval(timer);
+  }, [delay?.reason, delay?.endsAt]);
+
   const delayText = delay
-    ? { drinks: 'Drinks break', injury: 'Injury — physio on the field', tea: 'Tea break', strategic: 'strategic timeout', innings: 'Innings break' }[delay.reason]
+    ? {
+        drinks: 'Drinks break',
+        injury: 'Injury — physio on the field',
+        tea: 'Tea break',
+        strategic: 'Strategic timeout',
+        innings: 'Innings break',
+        celebration: 'Victory celebration',
+        announcement: 'Match announcement',
+        toss: 'Toss complete',
+      }[delay.reason]
     : null;
   const inn = state.current;
   const currentCard = cards.find((c) => c.innings === inn.innings);
@@ -241,42 +263,58 @@ export function HeroBoard({ view, derived }: Props) {
         {!result && <CreaseTable derived={derived} currentCard={currentCard} />}
       </div>
 
-      {result && (
-        <article
-          className="relative overflow-hidden rounded-2xl border border-brand/30 bg-[#071a15] px-5 py-7 text-center text-white shadow-[0_20px_50px_rgba(7,26,21,0.35)] sm:px-8 sm:py-9"
+      {result && dismissedWinCycle !== state.cycle && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071a15] p-6 text-center text-white"
+          role="dialog"
+          aria-modal="true"
           aria-label="Match winner celebration"
         >
           <div className="pointer-events-none absolute inset-0" aria-hidden="true">
             <ParticleRays
               color="#009270"
               particleColor="#ffcc00"
-              spread={1.15}
-              particleCount={6500}
-              sparkle={0.9}
-              rippleStrength={0.9}
+              spread={1.25}
+              particleCount={9000}
+              sparkle={1}
+              rippleStrength={1}
               intro
             />
           </div>
-          <div className="relative z-10 flex flex-col items-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[0.7rem] font-extrabold uppercase tracking-[0.1em] text-[#7fe0c0] backdrop-blur-sm">
-              <Trophy size={13} aria-hidden="true" /> Match Winner
+          <button
+            type="button"
+            onClick={() => setDismissedWinCycle(state.cycle)}
+            className="absolute top-5 right-5 z-20 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+            aria-label="Close celebration and view scorecard"
+          >
+            <X size={14} aria-hidden="true" />
+            View Scorecard
+          </button>
+          <div className="relative z-10 flex max-w-xl flex-col items-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#7fe0c0] backdrop-blur-sm">
+              <Trophy size={14} aria-hidden="true" /> Match Winner
             </span>
-            <div className="mt-4 grid size-20 place-items-center rounded-full border-2 border-[#ffcc00] bg-gradient-to-br from-[#009270] to-[#0b3d30] text-2xl font-black tracking-tight text-white shadow-[0_0_32px_rgba(255,204,0,0.35)]">
+            <div className="mt-6 grid size-28 place-items-center rounded-full border-2 border-[#ffcc00] bg-gradient-to-br from-[#009270] to-[#0b3d30] text-3xl font-black tracking-tight text-white shadow-[0_0_48px_rgba(255,204,0,0.45)] sm:size-32 sm:text-4xl">
               {state.result?.winner ? teamShort(names[state.result.winner]) : 'TIE'}
             </div>
-            <h2 className="mt-4 text-xl font-black tracking-tight text-white sm:text-2xl">
+            <h2 className="mt-6 text-3xl font-black tracking-tight text-white sm:text-5xl">
               {state.result?.winner ? names[state.result.winner] : 'Match Tied'}
             </h2>
-            <p className="mt-1.5 text-sm font-semibold text-[#d1fae5] sm:text-base">{result}</p>
+            <p className="mt-2.5 text-base font-semibold text-[#d1fae5] sm:text-xl">{result}</p>
             {potm && (
-              <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs backdrop-blur-sm sm:text-sm">
+              <div className="mt-6 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-5 py-2.5 text-xs backdrop-blur-sm sm:text-sm">
                 <span className="font-extrabold uppercase tracking-[0.06em] text-[#ffcc00]">MVP</span>
                 <span className="font-extrabold text-white">{potm.name}</span>
                 <span className="text-white/75">({potm.summary})</span>
               </div>
             )}
+            {celebrationLeft > 0 && (
+              <p className="mt-7 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-4 py-1.5 text-xs font-bold text-[#7fe0c0] tabular-nums backdrop-blur-sm">
+                Next match announcement in {String(Math.floor(celebrationLeft / 60)).padStart(2, '0')}:{String(celebrationLeft % 60).padStart(2, '0')}
+              </p>
+            )}
           </div>
-        </article>
+        </div>
       )}
 
       {potm && showPotm && !result && <PlayerOfMatch potm={potm} />}

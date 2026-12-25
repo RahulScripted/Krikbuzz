@@ -75,13 +75,13 @@ export function CaptchaCanvas({ code, onRefresh, disabled }: Props) {
   }, [code]);
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex w-full items-center gap-1.5">
       <canvas
         ref={canvasRef}
-        width={168}
-        height={44}
+        width={260}
+        height={36}
         aria-label="CAPTCHA verification image"
-        className="h-11 w-[168px] shrink-0 select-none rounded-md border border-line-strong"
+        className="h-9 min-w-0 flex-1 select-none rounded-md border border-line-strong"
       />
       <button
         type="button"
@@ -89,9 +89,9 @@ export function CaptchaCanvas({ code, onRefresh, disabled }: Props) {
         disabled={disabled}
         aria-label="Refresh CAPTCHA"
         title="New CAPTCHA"
-        className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-line-strong bg-white text-muted transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
+        className="inline-flex size-9 shrink-0 items-center justify-center rounded-md border border-line-strong bg-white text-muted transition-colors hover:border-brand hover:text-brand-dark disabled:opacity-50"
       >
-        <RefreshCw size={16} aria-hidden="true" />
+        <RefreshCw size={15} aria-hidden="true" />
       </button>
     </div>
   );

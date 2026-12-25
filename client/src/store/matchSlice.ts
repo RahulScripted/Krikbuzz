@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import type { Connection } from '@/lib/feed';
+import type { Connection, DelayReason, TossMessage } from '@/lib/feed';
 import { reduce, type MatchView } from '@/lib/match';
 import type { Ball, CelebrationBanner, ChatMessageView, MatchDetail, MatchTab } from '@/types/api';
 import type { BatterIntroMessage, OverIntroMessage } from '@/types/messages';
@@ -12,8 +12,9 @@ export interface MatchSliceState {
   announcement: string;
   effectsEnabled: boolean;
   banner: CelebrationBanner | null;
-  /** Play is stopped for a while: drinks, injury or tea. */
-  delay: { reason: 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings'; endsAt: string } | null;
+  /** Play is stopped for a while: drinks, injury, tea, timeout, innings break, celebration, announcement or toss. */
+  delay: { reason: DelayReason; endsAt: string } | null;
+  toss: TossMessage | null;
   overIntro: OverIntroMessage | null;
   batterIntro: BatterIntroMessage | null;
   /** The last 500 fan-chat messages, oldest first. */
@@ -31,6 +32,7 @@ const initialState: MatchSliceState = {
   effectsEnabled: true,
   banner: null,
   delay: null,
+  toss: null,
   overIntro: null,
   batterIntro: null,
   chat: [],
@@ -42,6 +44,7 @@ const matchSlice = createSlice({
   initialState,
   reducers: {
     loadMatch(state, action: PayloadAction<MatchDetail>) {
+      if (state.toss && state.toss.cycle !== action.payload.cycle) state.toss = null;
       state.view = reduce(state.view, { type: 'load', detail: action.payload });
     },
     appendBalls(state, action: PayloadAction<Ball[]>) {
@@ -58,6 +61,9 @@ const matchSlice = createSlice({
     },
     setDelay(state, action: PayloadAction<MatchSliceState['delay']>) {
       state.delay = action.payload;
+    },
+    setToss(state, action: PayloadAction<TossMessage | null>) {
+      state.toss = action.payload;
     },
     setOverIntro(state, action: PayloadAction<OverIntroMessage | null>) {
       state.overIntro = action.payload;
@@ -107,6 +113,7 @@ export const {
   setConnection,
   setPaused,
   setDelay,
+  setToss,
   setOverIntro,
   setBatterIntro,
   loadChat,

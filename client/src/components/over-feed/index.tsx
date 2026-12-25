@@ -16,6 +16,19 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
   const commentary = useAppSelector((s) => s.match.commentary);
   const overIntro = useAppSelector((s) => s.match.overIntro);
   const batterIntro = useAppSelector((s) => s.match.batterIntro);
+  const delay = useAppSelector((s) => s.match.delay);
+  const toss = useAppSelector((s) => s.match.toss);
+  const [preMatchLeft, setPreMatchLeft] = useState(0);
+  const preMatchDelay = delay && (delay.reason === 'announcement' || delay.reason === 'toss') ? delay : null;
+  const activeToss = toss && toss.cycle === derived.state.cycle ? toss : null;
+
+  useEffect(() => {
+    if (!preMatchDelay) return;
+    const tick = () => setPreMatchLeft(Math.max(0, Math.round((Date.parse(preMatchDelay.endsAt) - Date.now()) / 1000)));
+    tick();
+    const timer = setInterval(tick, 500);
+    return () => clearInterval(timer);
+  }, [preMatchDelay?.endsAt]);
 
   // Only the over in progress shows by default.
   const current = overs[0];
@@ -69,7 +82,12 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
     const maidens = [...spells.values()].filter((o) => o.legal === 6 && o.conceded === 0).length;
     const figures = `${Math.floor(legal / 6)}.${legal % 6}-${maidens}-${conceded}-${wickets}`;
     const back = legal > 0;
-    return `${shown.bowler} [${figures}] ${back ? 'is back into the attack.' : 'comes into the attack.'}`;
+    const bowlerLine = `${shown.bowler} [${figures}] ${back ? 'is back into the attack.' : 'comes into the attack.'}`;
+    if (shown.over === 1 && shown.balls.length > 0) {
+      const opening = shown.balls[0];
+      return `${opening.batter.name} and ${opening.nonStriker.name} are at the crease. ${opening.batter.name} is on strike. ${bowlerLine}`;
+    }
+    return bowlerLine;
   }, [shown, view.balls]);
   const batterIntroText = batterIntro && batterIntro.cycle === derived.state.cycle && batterIntro.innings === derived.state.current.innings
     ? `${batterIntro.batter.name}, ${batterIntro.batter.battingHand === 'right' ? 'right-handed' : 'left-handed'} batter, comes to the crease.`
@@ -88,6 +106,37 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
   return (
     <section className="rounded-lg border border-line bg-white p-3" aria-labelledby="feed-title">
       <h2 id="feed-title" className="mb-3 text-base font-extrabold text-gray-900">Live commentary</h2>
+
+      {preMatchDelay && (
+        <section
+          className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/30 bg-[#0b2a22] px-4 py-2.5 text-white shadow-sm"
+          aria-label={preMatchDelay.reason === 'toss' ? 'Toss complete' : 'Match announcement'}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.72rem] font-extrabold uppercase tracking-[0.06em] text-white">
+              {preMatchDelay.reason === 'toss' ? 'Toss update' : 'Next match'}
+            </span>
+            <span className="text-[0.8rem] font-semibold text-white/95">
+              {preMatchDelay.reason === 'toss' && activeToss
+                ? activeToss.summary
+                : `Match ${derived.state.cycle}: ${view.detail.teamA} vs ${view.detail.teamB}. Toss coming up shortly.`}
+            </span>
+          </div>
+          <span className="shrink-0 text-[0.95rem] font-extrabold tabular-nums text-[#7fe0c0]">
+            {preMatchDelay.reason === 'toss' ? '1st ball in ' : 'Toss in '}
+            {String(Math.floor(preMatchLeft / 60)).padStart(2, '0')}:{String(preMatchLeft % 60).padStart(2, '0')}
+          </span>
+        </section>
+      )}
+
+      {activeToss && (
+        <div className="mb-2 rounded border border-[#e3ece8] bg-[#f7faf8] px-2.5 py-1.5 text-[0.82rem] leading-relaxed text-ink" role="status">
+          <strong className="mr-1.5 font-extrabold uppercase tracking-[0.04em] text-brand-dark">Toss</strong>
+          <span>{activeToss.summary}</span>
+        </div>
+      )}
 
       {inningsIntro && (
         <p className="mb-2 px-1 py-1.5 text-[0.84rem] font-normal leading-relaxed text-ink" role="status" aria-live="polite">

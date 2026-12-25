@@ -14,6 +14,7 @@ function friendlyError(status: number, serverMessage?: unknown): string {
   if (status === 400) return 'That request did not go through. Check the details and try again.';
   if (status === 401 && typeof serverMessage === 'string') return serverMessage;
   if (status === 401) return 'Your sign-in has expired. Log in again to rejoin the match.';
+  if (status === 403 && typeof serverMessage === 'string') return serverMessage;
   if (status === 403) return 'You cannot use that match feature right now.';
   if (status === 404) return 'We could not find that match detail. Refresh and try again.';
   if (status === 409) return 'That play has changed. Refresh the match and try again.';
@@ -56,13 +57,17 @@ export const api = {
   login: async (body: { email: string; password: string }) =>
     decryptAuthPayload<Session>(await request<Session | { payload: string }>('/auth/login', { body: await encryptAuthPayload(body) })),
   logout: (token: string) => request<{ ok: boolean }>('/auth/logout', { token, body: {} }),
+  verifyAdminBirthday: (token: string, birthday: string) =>
+    request<{ ok: boolean }>('/auth/admin-security-check', { token, body: { birthday } }),
   me: (token: string) => request<{ user: User }>('/auth/me', { token }),
   updateProfile: (token: string, body: { name: string; email: string }) =>
     request<Session>('/auth/profile', { token, body }),
   changePassword: (token: string, body: { currentPassword: string; newPassword: string }) =>
     request<{ ok: boolean }>('/auth/password', { token, body }),
-  leaderboard: (id: string) =>
-    request<{ cycle: number; leaderboard: LeaderboardEntry[] }>(`/matches/${encodeURIComponent(id)}/leaderboard`),
+  leaderboard: (id: string, scope: 'match' | 'all' = 'match') =>
+    request<{ cycle: number; leaderboard: LeaderboardEntry[] }>(
+      `/matches/${encodeURIComponent(id)}/leaderboard?scope=${scope}`,
+    ),
   teamVotes: (id: string, token?: string) => request<TeamVoteSnapshot>(`/matches/${encodeURIComponent(id)}/team-votes`, { token }),
   voteTeam: (id: string, token: string, kind: TeamVoteKind, team: TeamSide) =>
     request<TeamVoteSnapshot>(`/matches/${encodeURIComponent(id)}/team-votes`, { token, body: { kind, team } }),

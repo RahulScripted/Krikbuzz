@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 620" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#009270"/>
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <rect width="1120" height="620" rx="16" fill="#f4f7f5"/>
+  <rect x="0" y="0" width="1120" height="66" rx="16" fill="#0b2a22"/>
+  <rect x="0" y="34" width="1120" height="32" fill="#0b2a22"/>
+  <text x="32" y="33" fill="#ffffff" font-size="22" font-weight="800">Krikbuzz Live — System Architecture</text>
+  <text x="32" y="53" fill="#7fe0c0" font-size="12" font-weight="600">Real-time cricket match centre · Encrypted Fan &amp; Admin APIs · WebSocket replay · AI grounding &amp; circuit breaker</text>
+
+  <!-- Clients column -->
+  <rect x="30" y="96" width="240" height="492" rx="14" fill="#ffffff" stroke="#d6e2dc" stroke-width="1.5"/>
+  <text x="50" y="124" fill="#647068" font-size="11" font-weight="800" letter-spacing="1">CLIENTS</text>
+
+  <rect x="50" y="146" width="200" height="170" rx="12" fill="#e6f4f0" stroke="#009270" stroke-width="1.8"/>
+  <text x="68" y="176" fill="#0b2a22" font-size="15" font-weight="800">Fan Match Centre</text>
+  <text x="68" y="196" fill="#007358" font-size="11" font-weight="700">client/ · React + Vite + TS</text>
+  <text x="68" y="216" fill="#334155" font-size="11">• Live Scoreboard &amp; CometDial</text>
+  <text x="68" y="234" fill="#334155" font-size="11">• Toss, Timeout &amp; Win Overlay</text>
+  <text x="68" y="252" fill="#334155" font-size="11">• Predictions, Poll &amp; Leaderboard</text>
+  <text x="68" y="270" fill="#334155" font-size="11">• Fan Chat &amp; Ask AI</text>
+  <text x="68" y="288" fill="#334155" font-size="11">• PWA Offline Scorecard</text>
+  <text x="68" y="304" fill="#007358" font-size="10" font-weight="700">AES-256-GCM (AUTH_PAYLOAD_KEY)</text>
+
+  <rect x="50" y="346" width="200" height="150" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="1.8"/>
+  <text x="68" y="376" fill="#78350f" font-size="15" font-weight="800">Admin Console</text>
+  <text x="68" y="396" fill="#b45309" font-size="11" font-weight="700">admin/ · React + Vite + TS</text>
+  <text x="68" y="416" fill="#334155" font-size="11">• API &amp; DB Health / Latency</text>
+  <text x="68" y="434" fill="#334155" font-size="11">• Online Fans Count &amp; Charts</text>
+  <text x="68" y="452" fill="#334155" font-size="11">• Block / Unblock Users</text>
+  <text x="68" y="470" fill="#334155" font-size="11">• Chat, Predictions &amp; Simulator</text>
+  <text x="68" y="486" fill="#b45309" font-size="10" font-weight="700">Separate key (ADMIN_PAYLOAD_KEY)</text>
+
+  <rect x="50" y="516" width="200" height="54" rx="10" fill="#f8faf9" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="68" y="539" fill="#1e293b" font-size="12" font-weight="700">Playwright &amp; Load Tests</text>
+  <text x="68" y="556" fill="#64748b" font-size="10">test/* (by feature) · 50-WS load script</text>
+
+  <!-- Server column -->
+  <rect x="340" y="96" width="440" height="492" rx="14" fill="#ffffff" stroke="#d6e2dc" stroke-width="1.5"/>
+  <text x="360" y="124" fill="#647068" font-size="11" font-weight="800" letter-spacing="1">BACKEND CLUSTER (server/ · Node + Express 5 + TS)</text>
+
+  <rect x="362" y="146" width="396" height="84" rx="10" fill="#f8faf9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="380" y="172" fill="#0f172a" font-size="13" font-weight="800">Edge Middleware &amp; Security</text>
+  <text x="380" y="192" fill="#475569" font-size="11">CORS · Security Headers · Brotli/Gzip · X-Request-Id JSON Logs</text>
+  <text x="380" y="210" fill="#475569" font-size="11">Global Rate Limit (240/min) · Auth JWT HS256 · RBAC (fan / admin)</text>
+
+  <rect x="362" y="248" width="190" height="128" rx="10" fill="#eef6ff" stroke="#2563eb" stroke-width="1.5"/>
+  <text x="378" y="274" fill="#1e3a8a" font-size="13" font-weight="800">REST API Routes</text>
+  <text x="378" y="294" fill="#334155" font-size="11">/api/auth/* (encrypted)</text>
+  <text x="378" y="311" fill="#334155" font-size="11">/api/matches/* &amp; /balls</text>
+  <text x="378" y="328" fill="#334155" font-size="11">/predictions · /leaderboard</text>
+  <text x="378" y="345" fill="#334155" font-size="11">/chat · /ask · /summaries</text>
+  <text x="378" y="362" fill="#b45309" font-size="11" font-weight="700">/api/admin/* (separate key)</text>
+
+  <rect x="568" y="248" width="190" height="128" rx="10" fill="#ecfdf5" stroke="#009270" stroke-width="1.5"/>
+  <text x="584" y="274" fill="#065f46" font-size="13" font-weight="800">WsHub (/ws)</text>
+  <text x="584" y="294" fill="#334155" font-size="11">Room-before-replay</text>
+  <text x="584" y="311" fill="#334155" font-size="11">since=&lt;seq&gt; gapless sync</text>
+  <text x="584" y="328" fill="#334155" font-size="11">Events: ball, toss, delay,</text>
+  <text x="584" y="345" fill="#334155" font-size="11">chat, commentary, intros</text>
+  <text x="584" y="362" fill="#065f46" font-size="11" font-weight="700">Live hub.count(matchId)</text>
+
+  <rect x="362" y="394" width="190" height="90" rx="10" fill="#f8faf9" stroke="#64748b" stroke-width="1.4"/>
+  <text x="378" y="420" fill="#0f172a" font-size="13" font-weight="800">Ball Simulator</text>
+  <text x="378" y="440" fill="#475569" font-size="11">Single-leader DB CAS</text>
+  <text x="378" y="457" fill="#475569" font-size="11">Win 2m → Ann 1m → Toss</text>
+  <text x="378" y="474" fill="#475569" font-size="11">→ Wait 4m → Live Match</text>
+
+  <rect x="568" y="394" width="190" height="90" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.4"/>
+  <text x="584" y="420" fill="#9a3412" font-size="13" font-weight="800">AI Service &amp; Guardrails</text>
+  <text x="584" y="440" fill="#475569" font-size="11">Fact-only Ask &amp; Commentary</text>
+  <text x="584" y="457" fill="#475569" font-size="11">Chat Moderation (422)</text>
+  <text x="584" y="474" fill="#9a3412" font-size="11" font-weight="700">3-fail / 30s Circuit Breaker</text>
+
+  <rect x="362" y="504" width="396" height="66" rx="10" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.4"/>
+  <text x="380" y="531" fill="#0f172a" font-size="13" font-weight="800">Event Bus (In-Process or RedisBus)</text>
+  <text x="380" y="551" fill="#475569" font-size="11">Broadcasts balls, toss, delays, chat, commentary, leaderboard &amp; summaries across all instances</text>
+
+  <!-- Data & External column -->
+  <rect x="850" y="96" width="240" height="492" rx="14" fill="#ffffff" stroke="#d6e2dc" stroke-width="1.5"/>
+  <text x="870" y="124" fill="#647068" font-size="11" font-weight="800" letter-spacing="1">DATA &amp; EXTERNAL</text>
+
+  <rect x="870" y="146" width="200" height="165" rx="12" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.8"/>
+  <text x="888" y="176" fill="#1e3a8a" font-size="15" font-weight="800">PostgreSQL</text>
+  <text x="888" y="196" fill="#334155" font-size="11">• users (+ blocked, reason)</text>
+  <text x="888" y="214" fill="#334155" font-size="11">• matches &amp; players</text>
+  <text x="888" y="232" fill="#334155" font-size="11">• balls (strict seq per match)</text>
+  <text x="888" y="250" fill="#334155" font-size="11">• predictions &amp; team_votes</text>
+  <text x="888" y="268" fill="#334155" font-size="11">• chat_messages (ok / blocked)</text>
+  <text x="888" y="286" fill="#334155" font-size="11">• innings_summaries</text>
+
+  <rect x="870" y="340" width="200" height="100" rx="12" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8"/>
+  <text x="888" y="370" fill="#991b1b" font-size="15" font-weight="800">Redis Pub/Sub</text>
+  <text x="888" y="390" fill="#475569" font-size="11">Optional (REDIS_URL)</text>
+  <text x="888" y="408" fill="#475569" font-size="11">Cross-instance WS fan-out</text>
+  <text x="888" y="425" fill="#475569" font-size="11">Horizontal scaling ready</text>
+
+  <rect x="870" y="468" width="200" height="102" rx="12" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.8"/>
+  <text x="888" y="498" fill="#5b21b6" font-size="15" font-weight="800">Gemini / Groq LLM</text>
+  <text x="888" y="518" fill="#475569" font-size="11">Async ball commentary</text>
+  <text x="888" y="536" fill="#475569" font-size="11">Chat abuse moderation</text>
+  <text x="888" y="553" fill="#5b21b6" font-size="10" font-weight="700">Local deterministic fallback</text>
+
+  <!-- Arrows -->
+  <line x1="250" y1="200" x2="360" y2="200" stroke="#009270" stroke-width="2" marker-end="url(#arrow-green)"/>
+  <text x="275" y="191" fill="#007358" font-size="10" font-weight="700">HTTPS / WSS</text>
+
+  <line x1="250" y1="418" x2="360" y2="335" stroke="#d97706" stroke-width="2" marker-end="url(#arrow-amber)"/>
+  <text x="266" y="368" fill="#b45309" font-size="10" font-weight="700">Admin Enc</text>
+
+  <line x1="758" y1="290" x2="868" y2="225" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="782" y="246" fill="#475569" font-size="10" font-weight="700">SQL Pool</text>
+
+  <line x1="758" y1="536" x2="868" y2="395" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <text x="780" y="458" fill="#991b1b" font-size="10" font-weight="700">Pub/Sub</text>
+
+  <line x1="758" y1="445" x2="868" y2="518" stroke="#7c3aed" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="778" y="502" fill="#5b21b6" font-size="10" font-weight="700">LLM API</text>
+</svg>

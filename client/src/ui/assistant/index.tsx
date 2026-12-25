@@ -224,7 +224,6 @@ export function Assistant() {
                 <ArrowUp size={16} aria-hidden="true" />
               </button>
             </div>
-            <p className="mt-1.5 text-center text-[0.66rem] text-muted">Enter to send · Shift + Enter for a new line</p>
           </form>
         </section>
       )}

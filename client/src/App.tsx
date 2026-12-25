@@ -20,6 +20,7 @@ import { MatchesTicker } from '@/ui/matches-ticker';
 import { PlayerProfileProvider } from '@/ui/player-profile';
 import { MatchCentreSkeleton } from '@/ui/skeletons';
 import { StatusPage } from '@/ui/status-page';
+import ClickSpark from '@/components/click-spark/ClickSpark';
 import { WarmTooltipGroup } from '@/ui/warm-tooltip';
 
 function MatchCentreRoute() {
@@ -90,26 +91,35 @@ function ScrollToTop() {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <WarmTooltipGroup delay={250} warmWindow={300} travel={280} lean={8}>
-      <PlayerProfileProvider>
-        <div className="flex min-h-screen flex-col">
-          <ErrorBoundary><Header /></ErrorBoundary>
-          <Routes>
-            <Route path="/" element={<ErrorBoundary><MatchCentreRoute /></ErrorBoundary>} />
-            <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
-            <Route path="/privacy" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.privacy} /></ErrorBoundary>} />
-            <Route path="/terms" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.terms} /></ErrorBoundary>} />
-            <Route path="/legal" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.legal} /></ErrorBoundary>} />
-            <Route path="/500" element={<ErrorBoundary><ServerErrorPage /></ErrorBoundary>} />
-            <Route path="*" element={<ErrorBoundary><NotFoundPage /></ErrorBoundary>} />
-          </Routes>
-          <ErrorBoundary><Footer /></ErrorBoundary>
-          <Assistant />
-        </div>
-      </PlayerProfileProvider>
-      </WarmTooltipGroup>
-    </BrowserRouter>
+    <ClickSpark
+      sparkColor={['#009270', '#007358', '#ffcc00']}
+      sparkCount={8}
+      sparkSize={12}
+      sparkRadius={26}
+      duration={420}
+      shape="line"
+    >
+      <BrowserRouter>
+        <ScrollToTop />
+        <WarmTooltipGroup delay={250} warmWindow={300} travel={280} lean={8}>
+        <PlayerProfileProvider>
+          <div className="flex min-h-screen flex-col">
+            <ErrorBoundary><Header /></ErrorBoundary>
+            <Routes>
+              <Route path="/" element={<ErrorBoundary><MatchCentreRoute /></ErrorBoundary>} />
+              <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
+              <Route path="/privacy" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.privacy} /></ErrorBoundary>} />
+              <Route path="/terms" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.terms} /></ErrorBoundary>} />
+              <Route path="/legal" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.legal} /></ErrorBoundary>} />
+              <Route path="/500" element={<ErrorBoundary><ServerErrorPage /></ErrorBoundary>} />
+              <Route path="*" element={<ErrorBoundary><NotFoundPage /></ErrorBoundary>} />
+            </Routes>
+            <ErrorBoundary><Footer /></ErrorBoundary>
+            <Assistant />
+          </div>
+        </PlayerProfileProvider>
+        </WarmTooltipGroup>
+      </BrowserRouter>
+    </ClickSpark>
   );
 }

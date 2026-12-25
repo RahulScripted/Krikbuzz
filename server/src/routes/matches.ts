@@ -69,7 +69,7 @@ export function matchRoutes(matches: MatchService, simulators: Map<string, Simul
   });
 
   r.get('/:id/leaderboard', async (req, res) => {
-    res.json(await social.leaderboard(known(String(req.params.id))));
+    res.json(await social.leaderboard(known(String(req.params.id)), req.query.scope === 'all' ? 'all' : 'match'));
   });
 
   r.get('/:id/team-votes', async (req, res) => {

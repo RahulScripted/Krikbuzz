@@ -105,11 +105,46 @@ export function fireWicketBurst(): void {
   });
 }
 
-/** 15-second dual-side victory cannon (tricolor if India wins, black/gold otherwise). */
+/** 2-minute continuous dual-side victory celebration (tricolor if India wins, emerald/gold otherwise). */
 export function fireWinCannon(winnerName?: string | null): void {
+  stopConfetti();
+  if (prefersReducedMotion()) return;
   const isIndia = !!winnerName && /\bindia\b|\bind\b/i.test(winnerName);
   const colors = isIndia
     ? ['#ff9933', '#ffffff', '#138808', '#ffcc00']
-    : ['#000000', '#ffcc00', '#009270'];
-  runDualCannon(15_000, colors, 6);
+    : ['#000000', '#ffcc00', '#009270', '#7fe0c0'];
+  const shapes = getShapes();
+  const end = Date.now() + 120_000;
+
+  const burst = () => {
+    void confetti({
+      particleCount: 16,
+      angle: 60,
+      spread: 75,
+      origin: { x: 0, y: 0.72 },
+      colors,
+      shapes,
+      scalar: 1.05,
+      zIndex: 1100,
+    });
+    void confetti({
+      particleCount: 16,
+      angle: 120,
+      spread: 75,
+      origin: { x: 1, y: 0.72 },
+      colors,
+      shapes,
+      scalar: 1.05,
+      zIndex: 1100,
+    });
+    if (Date.now() >= end) {
+      stopConfetti();
+    }
+  };
+
+  burst();
+  const timer = window.setInterval(burst, 750);
+  cancelActive = () => {
+    window.clearInterval(timer);
+  };
 }

@@ -2,7 +2,16 @@ import type { Ball, ChatMessageView } from '@/types/api';
 import type { BatterIntroMessage, OverIntroMessage } from '@/types/messages';
 
 export type Connection = 'connecting' | 'live' | 'reconnecting';
-export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings';
+export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss';
+
+export interface TossMessage {
+  cycle: number;
+  winner: string;
+  decision: 'bat' | 'field';
+  announcement: string;
+  summary: string;
+  startsAt: string;
+}
 
 const SILENCE_MS = 20_000;
 const MAX_BACKOFF_MS = 10_000;
@@ -14,6 +23,7 @@ interface Options {
   onConnection: (state: Connection) => void;
   onPaused: (paused: boolean) => void;
   onDelay: (delay: { reason: DelayReason; endsAt: string } | null) => void;
+  onToss?: (toss: TossMessage | null) => void;
   /** The server's history is behind ours, so what we hold is no longer valid. */
   onReset: () => void;
   /** A new fan-chat message arrives on the same socket. */
@@ -78,6 +88,7 @@ export class LiveFeed {
     msg: {
       type: string; lastSeq?: number; paused?: boolean; reason?: DelayReason; endsAt?: string; seq?: number; text?: string;
       delay?: { reason: DelayReason; endsAt: string } | null;
+      toss?: TossMessage | null;
     } | Ball,
   ): void {
     if (msg.type === 'welcome' || msg.type === 'status') {
@@ -85,6 +96,12 @@ export class LiveFeed {
       // A fan who joins mid-break still learns about it.
       const welcomeDelay = (msg as { delay?: { reason: DelayReason; endsAt: string } | null }).delay;
       if (welcomeDelay) this.o.onDelay(welcomeDelay);
+      const welcomeToss = (msg as { toss?: TossMessage | null }).toss;
+      if (welcomeToss) this.o.onToss?.(welcomeToss);
+    }
+    if (msg.type === 'toss') {
+      this.o.onToss?.(msg as unknown as TossMessage);
+      return;
     }
     if (msg.type === 'chat') {
       this.o.onChat?.(msg as ChatMessageView);

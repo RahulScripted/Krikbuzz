@@ -5,6 +5,7 @@ import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
 import { optionalAuth } from './auth/middleware.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
+import { adminRoutes } from './routes/admin.js';
 import { assistantRoutes } from './routes/assistant.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
@@ -83,7 +84,7 @@ function corsMiddleware(rawOrigin?: string): express.RequestHandler {
       res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Encrypted,X-Request-Id');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
       return;
@@ -118,9 +119,10 @@ export interface AppDeps {
   matches: MatchService;
   simulators: Map<string, Simulator>;
   social: SocialService;
+  getOnlineCount?: (matchId: string) => number;
 }
 
-export function createApp({ config, db, matches, simulators, social }: AppDeps) {
+export function createApp({ config, db, matches, simulators, social, getOnlineCount }: AppDeps) {
   const app = express();
   const latencies: number[] = [];
   let totalRequests = 0;
@@ -145,7 +147,7 @@ export function createApp({ config, db, matches, simulators, social }: AppDeps) 
           level: res.statusCode >= 500 ? 'error' : 'info',
           correlationId,
           method: req.method,
-          path: req.originalUrl || req.url,
+          path: req.path,
           status: res.statusCode,
           durationMs: Number(durationMs.toFixed(2)),
         }));
@@ -160,21 +162,33 @@ export function createApp({ config, db, matches, simulators, social }: AppDeps) 
   app.use(apiRateLimiter());
   app.use(optionalAuth(config.JWT_SECRET));
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok' });
-  });
-  app.get('/api/metrics', (_req, res) => {
+  const getMetrics = () => {
     const sorted = [...latencies].sort((a, b) => a - b);
-    res.json({
+    return {
       uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
       totalRequests,
       errorCount,
       p50Ms: percentile(sorted, 50),
       p95Ms: percentile(sorted, 95),
       p99Ms: percentile(sorted, 99),
-    });
+    };
+  };
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok' });
+  });
+  app.get('/api/metrics', (_req, res) => {
+    res.json(getMetrics());
   });
   app.use('/api/auth', authNoStore(), authRoutes(db, config.JWT_SECRET));
+  app.use('/api/admin', authNoStore(), adminRoutes({
+    db,
+    jwtSecret: config.JWT_SECRET,
+    matches,
+    simulators,
+    getOnlineCount: getOnlineCount ?? (() => 0),
+    getMetrics,
+  }));
   app.use('/api/matches', matchRoutes(matches, simulators, social));
   app.use('/api/assistant', assistantRoutes(social));
 

@@ -54,7 +54,15 @@ function limitAuthAttempts(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-type UserRow = { id: string; email: string; name: string; role: 'fan' | 'admin'; password_hash: string };
+type UserRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: 'fan' | 'admin';
+  password_hash: string;
+  blocked?: boolean;
+  blocked_reason?: string | null;
+};
 
 const publicUser = (u: Omit<UserRow, 'password_hash'>): AuthUser => ({ id: u.id, email: u.email, name: u.name, role: u.role });
 
@@ -65,6 +73,17 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
     const encrypted = isEncryptedBody(req.body);
     const raw = decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY);
     const body = parseBody(signupSchema, raw);
+    const configuredAdminEmail = process.env.ADMIN_EMAIL?.toLowerCase().trim();
+    if (configuredAdminEmail && body.email === configuredAdminEmail) {
+      throw new HttpError(403, 'admin_signup_blocked', 'Signup failed. Only login is available for this account.');
+    }
+    const existingAdmin = await db.query<{ role: string }>(
+      'SELECT role FROM users WHERE email = $1',
+      [body.email],
+    );
+    if (existingAdmin.rows[0]?.role === 'admin') {
+      throw new HttpError(403, 'admin_signup_blocked', 'Signup failed. Only login is available for this account.');
+    }
     const hash = await hashPassword(body.password);
     try {
       // Role is always 'fan' here: admins are only created by the server's seed.
@@ -87,13 +106,22 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
     const raw = decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY);
     const body = parseBody(loginSchema, raw);
     const { rows } = await db.query<UserRow>(
-      'SELECT id, email, name, role, password_hash FROM users WHERE email = $1',
+      'SELECT id, email, name, role, password_hash, blocked, blocked_reason FROM users WHERE email = $1',
       [body.email],
     );
     const row = rows[0];
     // Same message for unknown email and wrong password, so emails can't be probed.
     if (!row || !(await checkPassword(body.password, row.password_hash))) {
       throw new HttpError(401, 'invalid_credentials', 'Email or password is wrong');
+    }
+    if (row.blocked) {
+      throw new HttpError(
+        403,
+        'account_blocked',
+        row.blocked_reason
+          ? `Your account has been blocked: ${row.blocked_reason}`
+          : 'Your account has been blocked by an administrator.',
+      );
     }
     const user = publicUser(row);
     const responseBody = { token: signToken(user, jwtSecret), user };
@@ -105,6 +133,22 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
   });
 
   r.post('/logout', requireAuth, (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  r.post('/admin-security-check', requireAuth, limitAuthAttempts, (req, res) => {
+    if (req.user?.role !== 'admin') {
+      throw new HttpError(403, 'forbidden', 'Admin access required.');
+    }
+    const schema = z.object({ birthday: z.string().trim().min(1) });
+    const { birthday } = parseBody(schema, req.body);
+    const expected = process.env.ADMIN_BIRTHDAY?.trim();
+    if (!expected) {
+      throw new HttpError(503, 'security_not_configured', 'Admin security verification is not configured.');
+    }
+    if (birthday !== expected) {
+      throw new HttpError(403, 'invalid_security_answer', 'Incorrect birthday date. Please try again.');
+    }
     res.json({ ok: true });
   });
 

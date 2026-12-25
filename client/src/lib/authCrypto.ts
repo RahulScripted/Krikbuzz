@@ -1,5 +1,3 @@
-const DEFAULT_AUTH_KEY = 'krikbuzz-live-auth-payload-key-v1';
-
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 1) {
@@ -19,7 +17,8 @@ function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
 }
 
 async function importAuthKey(): Promise<CryptoKey> {
-  const secret = (import.meta.env.VITE_AUTH_PAYLOAD_KEY as string | undefined) || DEFAULT_AUTH_KEY;
+  const secret = (import.meta.env.VITE_AUTH_PAYLOAD_KEY as string | undefined)?.trim();
+  if (!secret) throw new Error('VITE_AUTH_PAYLOAD_KEY is not configured.');
   const enc = new TextEncoder();
   const keyHash = await crypto.subtle.digest('SHA-256', enc.encode(secret));
   return crypto.subtle.importKey('raw', keyHash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);

@@ -7,11 +7,22 @@ import type { ChatMessage } from '../social/rules.js';
  * In-process event bus. With one instance this is all fan-out needs;
  * with REDIS_URL set (G1) a Redis-backed bus with the same shape replaces it.
  */
+export interface TossEvent {
+  matchId: string;
+  cycle: number;
+  winner: string;
+  decision: 'bat' | 'field';
+  announcement: string;
+  summary: string;
+  startsAt: string;
+}
+
 export interface BusEvents {
   ball: [BallMessage];
   cycle: [{ matchId: string; cycle: number }];
   status: [{ matchId: string; paused: boolean }];
   delay: [{ matchId: string; reason: DelayReason; endsAt: string }];
+  toss: [TossEvent];
   overIntro: [OverIntroMessage];
   batterIntro: [BatterIntroMessage];
   chat: [ChatMessage];
@@ -20,7 +31,7 @@ export interface BusEvents {
   inningsSummary: [{ matchId: string; cycle: number; innings: number; summary: string; highlights: string[] }];
 }
 
-export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings';
+export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss';
 
 export class Bus extends EventEmitter<BusEvents> {
   constructor() {
