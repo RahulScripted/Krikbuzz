@@ -6,8 +6,6 @@ interface Props {
   code: string;
   title: string;
   message: string;
-  /** Shown under the message, e.g. a small next step. */
-  hint?: string;
   onRetry?: () => boolean | void | Promise<boolean | void>;
   rain?: boolean;
 }
@@ -79,7 +77,7 @@ function BallCharacter({ relieved }: { relieved: boolean }) {
 }
 
 /** One friendly page for a missing page, a broken page or an offline server. */
-export function StatusPage({ code, title, message, hint, onRetry, rain = false }: Props) {
+export function StatusPage({ code, title, message, onRetry, rain = false }: Props) {
   // Hovering or focusing the way home cheers the ball up.
   const [relieved, setRelieved] = useState(false);
   const [retrying, setRetrying] = useState(false);
@@ -170,7 +168,6 @@ export function StatusPage({ code, title, message, hint, onRetry, rain = false }
         {title}
       </h1>
       <p className="relative z-10 max-w-[60ch] text-[0.95rem] leading-[1.6] text-[#4A5955]">{message}</p>
-      {hint && <p className="relative z-10 mt-1.5 max-w-[42ch] text-[0.82rem] text-[#4A5955]">{hint}</p>}
 
       <div className="relative z-10 mt-6 flex w-full flex-col justify-center gap-2.5 sm:w-auto sm:flex-row">
         <button

@@ -103,11 +103,15 @@ test('fan chat offers quick ball calls and a horizontally scrollable animated re
   });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Chat' }).click();
-  const rail = page.getByRole('group', { name: 'Animated fan reactions' });
-  await expect(rail.getByRole('button')).toHaveCount(12);
-  expect(await rail.evaluate((element) => element.scrollWidth > element.clientWidth)).toBeTruthy();
-  await expect(page.getByRole('button', { name: 'Send 6 reaction' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Send W reaction' })).toBeVisible();
+  const rail = page.getByRole('group', { name: 'Fan reactions' });
+  await expect(rail.getByRole('button')).toHaveCount(11);
+  const first = await rail.getByRole('button').first().boundingBox();
+  expect(first!.height).toBeGreaterThanOrEqual(44);
+  expect(first!.width).toBeGreaterThanOrEqual(44);
+  await page.getByRole('button', { name: 'Show more reactions' }).click();
+  await expect(rail.getByRole('button')).toHaveCount(26);
+  await expect(page.getByRole('button', { name: 'Send 6 reaction' })).toBeAttached();
+  await expect(page.getByRole('button', { name: 'Send W reaction' })).toBeAttached();
   await page.getByRole('button', { name: 'Send 6 reaction' }).click();
   await expect(page.getByLabel('Your message')).toBeEnabled();
 });
@@ -142,7 +146,7 @@ test('quick ball reaction sends a chat message with the selected cricket value',
 test('match detail exposes all tabs and squad teams for fan navigation', async ({ page }) => {
   await mockMatchPage(page);
   await page.goto('/');
-  for (const name of ['Info', 'Live', 'Scorecard', 'Squads', 'Overs', 'Graphs', 'Predictions', 'Chat', 'Ask AI']) {
+  for (const name of ['Info', 'Live', 'Scorecard', 'Squads', 'Overs', 'Graphs', 'Predictions', 'Chat']) {
     await expect(page.getByRole('tab', { name })).toBeVisible();
   }
   await page.getByRole('tab', { name: 'Squads' }).click();
@@ -159,26 +163,69 @@ test('scorecard empty state stays clear before any delivery', async ({ page }) =
   await expect(page.getByText('No scorecard yet')).toBeVisible();
 });
 
-test('Ask AI question controls display a grounded response', async ({ page }) => {
+test('assistant shows the typing loader before the answer', async ({ page }) => {
+  await mockMatchPage(page);
+  await page.route('**/api/assistant', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return route.fulfill({ json: { answer: 'Krikbuzz is a live cricket match centre.' } });
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Open Krikbuzz assistant' }).click();
+  await page.getByLabel('Your question').fill('What is Krikbuzz?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+  await expect(page.getByRole('status', { name: 'Assistant is typing' })).toBeVisible();
+  await expect(page.locator('.kb-typing')).toBeVisible();
+  await expect(page.getByRole('log')).toContainText('Krikbuzz is a live cricket match centre.', { timeout: 6000 });
+  await expect(page.getByRole('status', { name: 'Assistant is typing' })).toHaveCount(0);
+});
+
+test('ask AI is hidden for a logged-out fan', async ({ page }) => {
+  await mockMatchPage(page);
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Open Krikbuzz assistant' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await expect(page.getByText('Join the match conversation')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Krikbuzz assistant' })).toHaveCount(0);
+});
+
+test('floating assistant answers a website question', async ({ page }) => {
   await authenticateFan(page);
   await mockMatchPage(page);
-  await page.route('**/api/matches/demo/ask', (route) => route.fulfill({ json: { answer: 'Arjun Rao leads with 24 runs.' } }));
+  await page.route('**/api/assistant', (route) => route.fulfill({ json: { answer: 'Krikbuzz is a live cricket match centre.' } }));
   await page.goto('/');
-  await page.getByRole('tab', { name: 'Ask AI' }).click();
-  await page.getByLabel('Your question').fill('Who is the top scorer?');
-  await page.getByRole('button', { name: 'Ask AI', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Arjun Rao leads with 24 runs.' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Ask AI' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open Krikbuzz assistant' }).click();
+  await expect(page.getByRole('dialog', { name: 'Krikbuzz assistant' })).toBeVisible();
+  await page.getByLabel('Your question').fill('What is Krikbuzz?');
+  await page.getByRole('button', { name: 'Send question' }).click();
+  await expect(page.getByRole('log').getByText('Krikbuzz is a live cricket match centre.')).toBeVisible();
 });
 
 test('logout opens a confirmation dialog and cancel keeps the fan signed in', async ({ page }) => {
   await authenticateFan(page);
   await mockMatchPage(page);
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await page.getByRole('button', { name: 'Profile menu for UAT Fan' }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(page.getByRole('dialog', { name: 'Log out of Krikbuzz?' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Profile menu for UAT Fan' })).toBeVisible();
+});
+
+test('profile menu opens account settings with profile and password sections', async ({ page }) => {
+  await authenticateFan(page);
+  await mockMatchPage(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Profile menu for UAT Fan' }).click();
+  await page.getByRole('menuitem', { name: 'Settings' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText('Profile', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Password', { exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Update password' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close settings' }).click();
+  await expect(dialog).toBeHidden();
 });
 
 test('fan winner pick and favourite vote are independent and winner button reflects the saved pick', async ({ page }) => {
@@ -232,12 +279,16 @@ test('live delivery renders its ball commentary, outcome mark and updated score'
     }, 600);
   });
   await page.goto('/');
-  const intro = page.getByRole('status').filter({ hasText: 'Indranil Roy is coming into the attack. Fielders are getting set.' });
-  await expect(intro).toBeVisible();
+  // The crease line carries the opening bowler and his figures in one announcement.
+  const crease = page.getByRole('status').filter({ hasText: 'Arjun Rao and Vikram Shetty are at the crease.' });
+  await expect(crease).toBeVisible();
+  await expect(crease).toContainText('Indranil Roy [0.0-0-0-0] comes into the attack.');
+  await expect(page.getByText(/Four! Arjun Rao drives through the extra-cover gap/)).toBeVisible();
+  // After the first ball the bowler line stands on its own at the start of the over.
+  const intro = page.getByRole('status').filter({ hasText: 'Indranil Roy [0.0-0-0-0] comes into the attack.' });
+  await expect(intro).toHaveCount(1);
   await expect(intro).toHaveCSS('font-weight', '400');
   await expect(intro).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-  await expect(page.getByText(/Four! Arjun Rao drives through the extra-cover gap/)).toBeVisible();
-  await expect(intro).toHaveCount(0);
   const delivery = page.getByRole('region', { name: 'Over 1' }).locator('ol li').first();
   await expect(delivery.locator('p').first()).toContainText(/Four! Arjun Rao/);
   await expect(delivery).not.toContainText('Indranil Roy');
@@ -272,7 +323,7 @@ test('wicket pauses can show the incoming batter in a separate crease announceme
   await expect(page.getByRole('status').filter({ hasText: 'Karan Malhotra, right-handed batter, comes to the crease.' })).toBeVisible();
 });
 
-test('chat history renders an animated Noto reaction as an image with alt text', async ({ page }) => {
+test('chat reactions show counts and do not add a chat row', async ({ page }) => {
   await authenticateFan(page);
   await mockMatchPage(page);
   await page.route('**/api/matches/demo/chat', (route) => route.fulfill({ json: { messages: [
@@ -280,7 +331,68 @@ test('chat history renders an animated Noto reaction as an image with alt text',
   ] } }));
   await page.goto('/');
   await page.getByRole('tab', { name: 'Chat' }).click();
-  await expect(page.getByRole('img', { name: 'Fire' })).toBeVisible();
+  const fire = page.getByRole('button', { name: 'Send Fire reaction' });
+  await expect(fire).toContainText('1');
+  await expect(page.getByRole('log').getByText('Other Fan')).toHaveCount(0);
+});
+
+test('chat shows plain text and hides HTML tags from old messages', async ({ page }) => {
+  await authenticateFan(page);
+  await mockMatchPage(page);
+  await page.route('**/api/matches/demo/chat', (route) => route.fulfill({ json: { messages: [
+    { type: 'chat', id: 3, matchId: 'demo', user: { id: 'other', name: 'Other Fan' }, text: '<b>great innings</b>', createdAt: new Date().toISOString() },
+  ] } }));
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  const log = page.getByRole('log');
+  await expect(log).toContainText('great innings');
+  await expect(log).not.toContainText('<b>');
+});
+
+test('chat reactions and quick plays share one scrollable row', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await authenticateFan(page);
+  await mockMatchPage(page);
+  await page.route('**/api/matches/demo/chat', (route) => route.fulfill({ json: { messages: [] } }));
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  const bar = page.getByRole('group', { name: 'Fan reactions' });
+  for (const name of ['Send Fire reaction', 'Send Clap reaction', 'Show more reactions']) {
+    await expect(bar.getByRole('button', { name })).toBeAttached();
+  }
+  const layout = await bar.evaluate((el) => ({
+    wrap: getComputedStyle(el).flexWrap,
+    scrolls: el.scrollWidth > el.clientWidth,
+    tops: new Set([...el.children].map((child) => Math.round((child as HTMLElement).offsetTop))).size,
+  }));
+  expect(layout.wrap).toBe('nowrap');
+  expect(layout.scrolls).toBe(true);
+  expect(layout.tops).toBe(1);
+});
+
+test('chat shows a failed message with retry, and a moderator-held message', async ({ page }) => {
+  await authenticateFan(page);
+  await mockMatchPage(page);
+  let call = 0;
+  await page.route('**/api/matches/demo/chat', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { messages: [] } });
+    call += 1;
+    const text = (route.request().postDataJSON() as { text: string }).text;
+    if (call === 1) return route.fulfill({ status: 500, json: { message: 'boom' } });
+    if (text === 'blocked words') return route.fulfill({ status: 422, json: { message: 'Moderation blocked this message.' } });
+    return route.fulfill({ status: 201, json: { message: { type: 'chat', id: 20, matchId: 'demo', user: { id: 'uat-user', name: 'UAT Fan' }, text, createdAt: new Date().toISOString() } } });
+  });
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Chat' }).click();
+  await page.getByLabel('Your message').fill('Retry me');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText('Not sent.')).toBeVisible();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('log').getByText('Retry me')).toBeVisible();
+
+  await page.getByLabel('Your message').fill('blocked words');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.getByText(/Held by moderator/)).toBeVisible();
 });
 
 test('fan message composer trims through its submit flow and sends typed text', async ({ page }) => {
@@ -317,6 +429,34 @@ test('fan can open a player profile from the squads tab and close it with Escape
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('match centre shows a section skeleton while the feed loads', async ({ page }) => {
+  await page.route('**/api/matches/demo', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    return route.fulfill({ json: matchDetail });
+  });
+  await page.goto('/');
+  const loading = page.getByRole('status', { name: 'Loading the match centre' });
+  await expect(loading).toBeVisible();
+  await expect(loading.getByText('Loading the match centre…')).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Bengaluru Blasters vs Kolkata Comets' })).toBeVisible({ timeout: 8000 });
+  await expect(loading).toBeHidden();
+});
+
+test('innings break banner tells fans the break is on with a countdown', async ({ page }) => {
+  await page.route('**/api/matches/demo', (route) => route.fulfill({ json: matchDetail }));
+  await page.route('**/api/matches/demo/commentary**', (route) => route.fulfill({ json: { commentary: [] } }));
+  await page.route('**/api/matches/demo/summaries', (route) => route.fulfill({ json: { cycle: 17, summaries: [] } }));
+  const endsAt = new Date(Date.now() + 60_000).toISOString();
+  await page.routeWebSocket('**/ws**', (socket) => {
+    socket.send(JSON.stringify({ type: 'welcome', matchId: 'demo', lastSeq: 0, paused: false, delay: { reason: 'innings', endsAt } }));
+  });
+  await page.goto('/');
+  const banner = page.getByRole('status', { name: 'Innings break' });
+  await expect(banner).toBeVisible();
+  await expect(banner.getByText('The first innings is complete.')).toBeVisible();
+  await expect(banner.getByText(/2nd innings in [01]:\d\d/)).toBeVisible();
 });
 
 test('prediction run bucket controls select one accessible option at a time', async ({ page }) => {

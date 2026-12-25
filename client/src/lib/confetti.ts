@@ -25,9 +25,9 @@ export function stopConfetti(): void {
 /** Dual-side triangle confetti cannon matching the user's celebration spec. */
 function runDualCannon(durationMs: number, colors: string[], particleCount: number): void {
   stopConfetti();
-  const reduced = prefersReducedMotion();
-  const duration = reduced ? Math.min(450, durationMs) : durationMs;
-  const count = reduced ? Math.max(4, Math.ceil(particleCount / 2)) : particleCount;
+  if (prefersReducedMotion()) return;
+  const duration = durationMs;
+  const count = particleCount;
 
   const end = Date.now() + duration;
   const shapes = getShapes();
@@ -75,13 +75,27 @@ export function fireFourCannon(): void {
 }
 
 export function fireSixCannon(): void {
-  runDualCannon(1800, ['#ffcc00', '#ff6b00', '#009270', '#000000'], 10);
+  runDualCannon(1500, ['#ffcc00', '#ff6b00', '#009270', '#000000'], 10);
+}
+
+/** Short gold burst for a team milestone such as 50 or 100 runs. */
+export function fireMilestone(): void {
+  if (prefersReducedMotion()) return;
+  void confetti({
+    particleCount: 40,
+    spread: 70,
+    origin: { x: 0.5, y: 0.4 },
+    colors: ['#ffcc00', '#009270', '#ffffff'],
+    shapes: getShapes(),
+    scalar: 0.95,
+    zIndex: 1000,
+  });
 }
 
 export function fireWicketBurst(): void {
-  const reduced = prefersReducedMotion();
+  if (prefersReducedMotion()) return;
   void confetti({
-    particleCount: reduced ? 20 : 56,
+    particleCount: 56,
     spread: 65,
     origin: { x: 0.5, y: 0.35 },
     colors: ['#d93025', '#000000', '#ffcc00'],

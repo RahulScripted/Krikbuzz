@@ -1,4 +1,5 @@
 import type { ChatMessageView, InningsSummaryView, LeaderboardEntry, MatchDetail, Session, TeamSide, TeamVoteKind, TeamVoteSnapshot, User } from '@/types/api';
+import { decryptAuthPayload, encryptAuthPayload } from './authCrypto';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
 
@@ -16,6 +17,8 @@ function friendlyError(status: number, serverMessage?: unknown): string {
   if (status === 403) return 'You cannot use that match feature right now.';
   if (status === 404) return 'We could not find that match detail. Refresh and try again.';
   if (status === 409) return 'That play has changed. Refresh the match and try again.';
+  if (status === 422 && typeof serverMessage === 'string') return serverMessage;
+  if (status === 429 && typeof serverMessage === 'string') return serverMessage;
   if (status === 429) return 'There have been a few too many requests. Take a short breather and try again.';
   if (status >= 500) return 'The live score desk is having a brief interruption. Your match is safe; try again shortly.';
   return 'That did not go as planned. Please try again.';
@@ -48,9 +51,16 @@ export const api = {
     request<{ commentary: { seq: number; text: string }[] }>(
       `/matches/${encodeURIComponent(id)}/commentary?since=${since}&cycle=${cycle}`,
     ),
-  signup: (body: { email: string; password: string; name: string }) => request<Session>('/auth/signup', { body }),
-  login: (body: { email: string; password: string }) => request<Session>('/auth/login', { body }),
+  signup: async (body: { email: string; password: string; name: string }) =>
+    decryptAuthPayload<Session>(await request<Session | { payload: string }>('/auth/signup', { body: await encryptAuthPayload(body) })),
+  login: async (body: { email: string; password: string }) =>
+    decryptAuthPayload<Session>(await request<Session | { payload: string }>('/auth/login', { body: await encryptAuthPayload(body) })),
+  logout: (token: string) => request<{ ok: boolean }>('/auth/logout', { token, body: {} }),
   me: (token: string) => request<{ user: User }>('/auth/me', { token }),
+  updateProfile: (token: string, body: { name: string; email: string }) =>
+    request<Session>('/auth/profile', { token, body }),
+  changePassword: (token: string, body: { currentPassword: string; newPassword: string }) =>
+    request<{ ok: boolean }>('/auth/password', { token, body }),
   leaderboard: (id: string) =>
     request<{ cycle: number; leaderboard: LeaderboardEntry[] }>(`/matches/${encodeURIComponent(id)}/leaderboard`),
   teamVotes: (id: string, token?: string) => request<TeamVoteSnapshot>(`/matches/${encodeURIComponent(id)}/team-votes`, { token }),
@@ -68,6 +78,8 @@ export const api = {
     request<{ message: ChatMessageView }>(`/matches/${encodeURIComponent(id)}/chat`, { token, body: { text } }),
   ask: (id: string, token: string, question: string) =>
     request<{ answer: string }>(`/matches/${encodeURIComponent(id)}/ask`, { token, body: { question } }),
+  assistant: (question: string, matchId?: string) =>
+    request<{ answer: string; source?: string }>('/assistant', { body: { question, matchId } }),
   simulate: (id: string, token: string, body: { action: 'start' | 'stop' | 'reset' | 'speed'; intervalMs?: number }) =>
     request<{ simulator: { running: boolean; intervalMs: number } }>(
       `/matches/${encodeURIComponent(id)}/simulate`,

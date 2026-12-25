@@ -52,7 +52,7 @@ export interface TeamVoteSnapshot {
   cycle: number;
   result: { winner: TeamSide | null } | null;
   outcome: { A: number; B: number; total: number; percentA: number; percentB: number };
-  favorite: { A: number; B: number; total: number; percentA: number; percentB: number };
+  favorite: { A: number; B: number; total: number; percentA: number; percentB: number; voters?: { A: string[]; B: string[] } };
   myVotes: Partial<Record<TeamVoteKind, { team: TeamSide; points: number | null }>>;
   winnerPoints: number;
 }
@@ -71,7 +71,6 @@ export type MatchTab =
   | 'graphs'
   | 'predictions'
   | 'chat'
-  | 'ask'
   | 'info';
 
 export type BannerTone = 'four' | 'six' | 'wicket' | 'win';

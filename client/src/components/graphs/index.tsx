@@ -9,7 +9,7 @@ import { EmptyState } from '@/ui/empty';
 import { LineChart } from './components/LineChart';
 import { ManhattanChart } from './components/ManhattanChart';
 
-const TABS = ['Win Probability', 'Partnerships', 'Overs', 'Run Rate', 'Worm'] as const;
+const TABS = ['Partnerships', 'Overs', 'Run Rate', 'Worm'] as const;
 type Tab = (typeof TABS)[number];
 
 const card = 'rounded-lg border border-line bg-white p-3.5';
@@ -60,7 +60,7 @@ function partnershipsOf(balls: Ball[], innings: number): Stand[] {
 
 export function Graphs({ view, derived }: { view: MatchView; derived: Derived }) {
   const series = useMemo(() => buildOverSeries(view.balls), [view.balls]);
-  const [tab, setTab] = useState<Tab>('Win Probability');
+  const [tab, setTab] = useState<Tab>('Partnerships');
   const [picked, setPicked] = useState<number | null>(null);
 
   const teamOf = (innings: number) => {
@@ -77,6 +77,18 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
   const oversPerInnings = derived.state.oversPerInnings;
   const maxOvers = Math.max(1, ...points.map((p) => p.over));
   const stands = useMemo(() => partnershipsOf(view.balls, innings), [view.balls, innings]);
+
+  // The Worm shows both innings together, each as its own line.
+  const wormSeries = ([1, 2] as const)
+    .map((i) => ({
+      pts: series[i].map((p) => ({ x: p.over, y: p.cumulative, w: p.wickets })),
+      color: i === 1 ? '#009270' : '#1d4ed8',
+      label: `${teamShort(teamOf(i))} (${i === 1 ? '1st Inn' : '2nd Inn'})`,
+      format: (p: { y: number }) => `${p.y} runs`,
+    }))
+    .filter((s) => s.pts.length > 0);
+  const wormMaxX = Math.max(1, ...wormSeries.flatMap((s) => s.pts.map((p) => p.x)));
+  const wormMaxY = Math.max(20, ...wormSeries.flatMap((s) => s.pts.map((p) => p.y)));
 
   const target = card1?.target ?? null;
   const probPoints = points.map((p) => {
@@ -95,7 +107,7 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
       <section className={card}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[0.95rem] font-extrabold text-gray-900">{tab}</h2>
-          {tab !== 'Partnerships' && (
+          {tab !== 'Partnerships' && tab !== 'Worm' && (
             <SlideTabs
               ariaLabel="Team"
               size="sm"
@@ -108,27 +120,6 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
             />
           )}
         </div>
-
-        {tab === 'Win Probability' &&
-          (points.length === 0 ? (
-            <NoData team={teamShort(team)} what="data" />
-          ) : target === null ? (
-            <EmptyState
-              compact
-              title="No win probability yet"
-              description="This chart fills in when the chase starts."
-            />
-          ) : (
-            <LineChart
-              key={`prob-${innings}-${points.length}`}
-              pts={probPoints}
-              maxX={maxOvers}
-              maxY={100}
-              yLabel="%"
-              color="#009270"
-              format={(p) => `${p.y}% ${teamShort(team)}`}
-            />
-          ))}
 
         {tab === 'Partnerships' &&
           (stands.length === 0 ? (
@@ -154,43 +145,52 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
               ))}
             </div>
             <ul className="flex flex-col">
-              {stands.map((s, i) => {
-                const aShare = s.runs > 0 ? (s.aRuns / s.runs) * 100 : 0;
-                const bShare = s.runs > 0 ? (s.bRuns / s.runs) * 100 : 0;
-                const extrasShare = Math.max(0, 100 - aShare - bShare);
-                return (
-                  <li
-                    key={`${s.a}-${s.b}-${i}`}
-                    className="flex min-h-[88px] animate-fade-up items-center gap-2 border-b border-[#edf0ee] py-3 sm:gap-4 last:border-b-0"
-                    style={{ animationDelay: `${i * 60}ms` }}
-                  >
-                    <div className="flex min-w-0 flex-1 items-center gap-2">
-                      <PlayerAvatar name={s.a} size="lg" />
-                      <div className="flex min-w-0 flex-col">
-                        <PlayerName name={s.a} team={team} tone="ink" className="truncate text-[0.92rem]" />
-                        <span className="text-[0.82rem] text-muted">{s.aRuns} ({s.aBalls})</span>
+              {(() => {
+                const maxContribution = Math.max(1, ...stands.flatMap((stand) => [stand.aRuns, stand.bRuns]));
+                return stands.map((s, i) => {
+                  const aWidth = s.aRuns > 0 ? Math.max(2, (s.aRuns / maxContribution) * 50) : 0;
+                  const bWidth = s.bRuns > 0 ? Math.max(2, (s.bRuns / maxContribution) * 50) : 0;
+                  return (
+                    <li
+                      key={`${s.a}-${s.b}-${i}`}
+                      className="flex min-h-[76px] animate-fade-up items-center gap-2 py-2.5 sm:gap-4"
+                      style={{ animationDelay: `${i * 60}ms` }}
+                    >
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <PlayerAvatar name={s.a} size="lg" />
+                        <div className="flex min-w-0 flex-col">
+                          <PlayerName name={s.a} team={team} tone="ink" className="truncate text-[0.9rem] font-semibold" />
+                          <span className="text-[0.8rem] tabular-nums text-muted">{s.aRuns} ({s.aBalls})</span>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="w-[28%] shrink-0 sm:w-[38%]">
-                      <p className="text-center text-[0.92rem] font-extrabold tabular-nums">{s.runs} ({s.balls})</p>
-                      <div className="mt-2 flex h-2.5 overflow-hidden rounded-sm bg-[#d8e1e8]">
-                        <span className="bg-[#1596f5] transition-[width] duration-500 ease-out" style={{ width: `${aShare}%` }} />
-                        <span className="bg-[#82c8fb] transition-[width] duration-500 ease-out" style={{ width: `${bShare}%` }} />
-                        <span className="bg-[#d8e1e8]" style={{ width: `${extrasShare}%` }} />
+                      <div className="w-[30%] shrink-0 sm:w-[38%]">
+                        <p className="text-center text-[0.9rem] font-extrabold tabular-nums text-ink">{s.runs} ({s.balls})</p>
+                        <div className="relative mt-2 h-2.5 w-full">
+                          <span
+                            className="absolute inset-y-0 right-[calc(50%+1px)] rounded-l-full bg-[#0b84f3] transition-[width] duration-500 ease-out"
+                            style={{ width: `${aWidth}%` }}
+                            title={`${s.a}: ${s.aRuns} of ${s.runs}`}
+                          />
+                          <span
+                            className="absolute inset-y-0 left-[calc(50%+1px)] rounded-r-full bg-[#7cc4fa] transition-[width] duration-500 ease-out"
+                            style={{ width: `${bWidth}%` }}
+                            title={`${s.b}: ${s.bRuns} of ${s.runs}`}
+                          />
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex min-w-0 flex-1 items-center justify-end gap-2 text-right">
-                      <div className="flex min-w-0 flex-col">
-                        <PlayerName name={s.b} team={team} tone="ink" className="truncate text-[0.92rem]" />
-                        <span className="text-[0.82rem] text-muted">{s.bRuns} ({s.bBalls})</span>
+                      <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5 text-right">
+                        <div className="flex min-w-0 flex-col">
+                          <PlayerName name={s.b} team={team} tone="ink" className="truncate text-[0.9rem] font-semibold" />
+                          <span className="text-[0.8rem] tabular-nums text-muted">{s.bRuns} ({s.bBalls})</span>
+                        </div>
+                        <PlayerAvatar name={s.b} size="lg" />
                       </div>
-                      <PlayerAvatar name={s.b} size="lg" />
-                    </div>
-                  </li>
-                );
-              })}
+                    </li>
+                  );
+                });
+              })()}
             </ul>
             </>
           ))}
@@ -213,28 +213,32 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
           ) : (
             <LineChart
               key={`rr-${innings}-${points.length}`}
-              pts={points.map((p) => ({ x: p.over, y: p.runRate, w: 0 }))}
+              series={[{ pts: points.map((p) => ({ x: p.over, y: p.runRate, w: 0 })), color: '#1d4ed8', format: (p) => `${p.y} an over` }]}
               maxX={maxOvers}
               maxY={Math.max(10, ...points.map((p) => p.runRate))}
-              yLabel="RPO"
-              color="#1d4ed8"
-              format={(p) => `${p.y} an over`}
             />
           ))}
 
         {tab === 'Worm' &&
-          (points.length === 0 ? (
+          (wormSeries.length === 0 ? (
             <NoData team={teamShort(team)} what="data" />
           ) : (
-            <LineChart
-              key={`worm-${innings}-${points.length}`}
-              pts={points.map((p) => ({ x: p.over, y: p.cumulative, w: p.wickets }))}
-              maxX={maxOvers}
-              maxY={Math.max(20, ...points.map((p) => p.cumulative))}
-              yLabel="Runs"
-              color="#009270"
-              format={(p) => `${p.y} runs`}
-            />
+            <>
+              <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Worm legend">
+                {wormSeries.map((s) => (
+                  <span key={s.label} className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold text-ink">
+                    <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+                    {s.label}
+                  </span>
+                ))}
+              </div>
+              <LineChart
+                key={`worm-${series[1].length}-${series[2].length}`}
+                series={wormSeries}
+                maxX={wormMaxX}
+                maxY={wormMaxY}
+              />
+            </>
           ))}
       </section>
     </div>

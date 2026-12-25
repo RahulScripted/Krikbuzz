@@ -1,7 +1,7 @@
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Bus } from '../lib/bus.js';
+import type { Bus, DelayReason } from '../lib/bus.js';
 import type { BallMessage } from '../match/messages.js';
 
 const HEARTBEAT_MS = 30_000;
@@ -13,6 +13,7 @@ export interface BallSource {
   lastSeq(matchId: string): number;
   isPaused(matchId: string): boolean;
   ballsSince(matchId: string, since: number): Promise<BallMessage[]>;
+  delay(matchId: string): { reason: DelayReason; endsAt: string } | null;
 }
 
 interface Fan {
@@ -100,7 +101,13 @@ export class WsHub {
     ws.on('error', () => ws.terminate());
     ws.on('pong', () => { fan.alive = true; });
 
-    ws.send(JSON.stringify({ type: 'welcome', matchId, lastSeq, paused: this.balls.isPaused(matchId) }));
+    ws.send(JSON.stringify({
+      type: 'welcome',
+      matchId,
+      lastSeq,
+      paused: this.balls.isPaused(matchId),
+      delay: this.balls.delay(matchId),
+    }));
     try {
       for (const ball of await this.balls.ballsSince(matchId, fan.cursor)) deliver(fan, ball);
       for (const ball of fan.waiting ?? []) deliver(fan, ball);

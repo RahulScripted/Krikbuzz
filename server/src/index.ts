@@ -28,7 +28,12 @@ async function main() {
   const sim = new Simulator(matches, DEMO_MATCH.id, config.SIM_INTERVAL_MS);
   simulators.set(DEMO_MATCH.id, sim);
 
-  const social = new SocialService(db, matches, bus, new GeminiAssistant(config.GEMINI_API_KEY, config.GEMINI_MODEL));
+  const social = new SocialService(
+    db,
+    matches,
+    bus,
+    new GeminiAssistant(config.GEMINI_API_KEY, config.GEMINI_MODEL, config.GROQ_API_KEY),
+  );
   const app = createApp({ config, db, matches, simulators, social });
   const server = http.createServer(app);
   const hub = new WsHub(matches, bus);
@@ -39,7 +44,7 @@ async function main() {
   if (config.SIM_ENABLED) {
     await sim.start();
     console.log(`[simulator] ${DEMO_MATCH.id}: one delivery every ${config.SIM_INTERVAL_MS} ms`);
-    console.log(`[ai] Gemini ${config.GEMINI_API_KEY ? 'enabled' : 'disabled; using grounded local fallbacks'} (${config.GEMINI_MODEL})`);
+    console.log(`[ai] Gemini ${config.GEMINI_API_KEY ? 'enabled' : 'off'}, Groq ${config.GROQ_API_KEY ? 'enabled' : 'off'} (${config.GEMINI_MODEL}); local fallbacks are always on`);
   }
 
   let closing = false;
@@ -57,6 +62,18 @@ async function main() {
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
+
+// A managed Postgres pooler can reset an idle socket. That is not a reason to stop the
+// match feed, so log it and keep serving. Other faults still stop the process.
+const DROPPED_SOCKET = new Set(['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'ECONNREFUSED']);
+process.on('uncaughtException', (error: NodeJS.ErrnoException) => {
+  if (error.code && DROPPED_SOCKET.has(error.code)) {
+    console.error(`[server] dropped connection (${error.code}), still running`);
+    return;
+  }
+  console.error('[server] uncaught exception:', error);
+  process.exit(1);
+});
 
 main().catch((err) => {
   console.error('[server] failed to start:', err instanceof Error ? err.message : err);

@@ -31,7 +31,7 @@ const schema = z.object({
   ADMIN_PASSWORD: optional,
   REDIS_URL: optional,
   GEMINI_API_KEY: optional,
-  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.8-flash'),
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-flash-latest'),
   GROQ_API_KEY: optional,
   // Comma-separated allowed browser origins when client is deployed separately (or "*").
   CORS_ORIGIN: optional,

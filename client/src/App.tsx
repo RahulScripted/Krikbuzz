@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { useEffect, useMemo } from 'react';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { useCelebrations } from '@/hooks/useCelebrations';
 import { useMatch } from '@/hooks/useMatch';
 import { derive } from '@/lib/match';
@@ -11,16 +11,20 @@ import { NotFoundPage } from '@/pages/not-found';
 import { ServerErrorPage } from '@/pages/server-error';
 import { DEFAULT_MATCH_ID } from '@/routes/pages';
 import { useAppSelector } from '@/store/hooks';
+import { Assistant } from '@/ui/assistant';
 import { CelebrationBanner } from '@/ui/celebration-banner';
 import { ErrorBoundary } from '@/ui/error-boundary';
 import { Footer } from '@/ui/footer';
 import { Header } from '@/ui/header';
 import { MatchesTicker } from '@/ui/matches-ticker';
 import { PlayerProfileProvider } from '@/ui/player-profile';
+import { MatchCentreSkeleton } from '@/ui/skeletons';
 import { StatusPage } from '@/ui/status-page';
+import { WarmTooltipGroup } from '@/ui/warm-tooltip';
 
 function MatchCentreRoute() {
   const announcement = useAppSelector((s) => s.match.announcement);
+  const tab = useAppSelector((s) => s.match.tab);
   const { view, connection, paused, error, errorCode, retry } = useMatch(DEFAULT_MATCH_ID);
   const derived = useMemo(() => (view ? derive(view) : null), [view]);
   const isFeedInterruption = errorCode === 'OFF' || Number(errorCode) >= 500;
@@ -36,20 +40,24 @@ function MatchCentreRoute() {
         Skip to the match
       </a>
 
-      <MatchesTicker view={view} derived={derived} paused={paused} />
-
-      <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-7 pt-2.5">
-        {view && derived ? (
-          <MatchCentrePage
-            matchId={DEFAULT_MATCH_ID}
-            view={view}
-            derived={derived}
-            connection={connection}
-            paused={paused}
-          />
-        ) : (
-          <div className="rounded-lg border border-line bg-white" role="status">
-            {error ? (
+      {view && derived ? (
+        <>
+          <MatchesTicker view={view} derived={derived} paused={paused} />
+          <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-7 pt-2.5">
+            <MatchCentrePage
+              matchId={DEFAULT_MATCH_ID}
+              view={view}
+              derived={derived}
+              connection={connection}
+              paused={paused}
+            />
+          </div>
+        </>
+      ) : error ? (
+        <>
+          <MatchesTicker view={null} derived={null} paused={paused} />
+          <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-7 pt-2.5">
+            <div className="rounded-lg border border-line bg-white" role="status">
               <StatusPage
                 code={errorCode}
                 title={isFeedInterruption ? 'A little rain interruption!' : 'That delivery did not reach the score desk'}
@@ -59,18 +67,12 @@ function MatchCentreRoute() {
                 onRetry={retry}
                 rain={isFeedInterruption}
               />
-            ) : (
-              <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-                <span
-                  className="size-8 animate-spin rounded-full border-[3px] border-line border-t-brand motion-reduce:animate-none"
-                  aria-hidden="true"
-                />
-                <p className="text-sm text-muted">Connecting to Krikbuzz Live…</p>
-              </div>
-            )}
+            </div>
           </div>
-        )}
-      </div>
+        </>
+      ) : (
+        <MatchCentreSkeleton tab={tab} />
+      )}
 
       <CelebrationBanner />
       <p className="sr-only" aria-live="polite">{announcement}</p>
@@ -78,9 +80,19 @@ function MatchCentreRoute() {
   );
 }
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
 export function App() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
+      <WarmTooltipGroup delay={250} warmWindow={300} travel={280} lean={8}>
       <PlayerProfileProvider>
         <div className="flex min-h-screen flex-col">
           <ErrorBoundary><Header /></ErrorBoundary>
@@ -94,8 +106,10 @@ export function App() {
             <Route path="*" element={<ErrorBoundary><NotFoundPage /></ErrorBoundary>} />
           </Routes>
           <ErrorBoundary><Footer /></ErrorBoundary>
+          <Assistant />
         </div>
       </PlayerProfileProvider>
+      </WarmTooltipGroup>
     </BrowserRouter>
   );
 }

@@ -31,6 +31,7 @@ interface LiveMatch {
   state: MatchState;
   cycleBalls: StoredBall[]; // every ball of the current cycle
   recent: BallMessage[]; // ring buffer of the latest messages, ascending seq
+  delay: { reason: DelayReason; endsAt: string } | null; // break now running, for fans who join late
 }
 
 export class MatchService {
@@ -93,6 +94,7 @@ export class MatchService {
       state,
       cycleBalls,
       recent,
+      delay: null,
     });
   }
 
@@ -153,6 +155,7 @@ export class MatchService {
     live.state = state;
     live.lastSeq = seq;
     live.cycleBalls.push({ ...record, seq, createdAt });
+    live.delay = null; // play is back
     const msg = toBallMessage(matchId, seq, createdAt, record, live.players, live.teamNames);
     this.publish(live, msg);
     if (msg.wicket && !state.done && state.current.innings === record.innings) {
@@ -243,7 +246,16 @@ export class MatchService {
   /** Tells every client that play is stopped for a scheduled or live interruption. */
   announceDelay(matchId: string, reason: DelayReason, ms: number): void {
     const endsAt = new Date(Date.now() + ms).toISOString();
+    this.get(matchId).delay = { reason, endsAt };
     this.bus.emit('delay', { matchId, reason, endsAt });
+  }
+
+  /** The break in progress, so a fan who joins mid-break still sees it. */
+  delay(matchId: string): { reason: DelayReason; endsAt: string } | null {
+    const live = this.get(matchId);
+    if (!live.delay) return null;
+    if (Date.parse(live.delay.endsAt) <= Date.now()) return null;
+    return live.delay;
   }
 
   /** What the next delivery will carry, so the simulator can pace it and know about a free hit. */
@@ -269,6 +281,7 @@ export class MatchService {
     const cycle = r.rows[0].current_cycle;
     live.state = newMatch(cycle, live.oversPerInnings, live.squads);
     live.cycleBalls = [];
+    live.delay = null;
     this.bus.emit('cycle', { matchId, cycle });
     await this.prune(matchId, cycle).catch((err) => console.error('[match] prune failed:', err.message));
     return cycle;

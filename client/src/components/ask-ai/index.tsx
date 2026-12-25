@@ -50,9 +50,6 @@ export function AskAI({ matchId }: { matchId: string }) {
         <h2 id="ask-title" className="inline-flex items-center gap-1.5 text-base font-extrabold text-gray-900">
           <Sparkles size={17} aria-hidden="true" /> Ask the Match AI
         </h2>
-        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.7rem] font-extrabold text-brand-dark">
-          Answers from stored balls only
-        </span>
       </div>
 
       <p className="mb-3 text-[0.86rem] text-muted">

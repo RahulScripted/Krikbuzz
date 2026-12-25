@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import type { Derived, MatchView } from '@/lib/match';
 import { teamShort } from '@/lib/stats';
 import { useAppDispatch } from '@/store/hooks';
@@ -9,7 +10,7 @@ interface Props {
   paused: boolean;
 }
 
-/** Single strip under the header. It only links to the live match. */
+/** Single strip under the header linking to the live match. */
 export function MatchesTicker({ view, derived, paused }: Props) {
   const dispatch = useAppDispatch();
 
@@ -24,29 +25,23 @@ export function MatchesTicker({ view, derived, paused }: Props) {
 
   return (
     <div className="bg-ticker text-[0.78rem] text-white" role="region" aria-label="Active match">
-      <div className="mx-auto flex min-h-9 w-full max-w-[1180px] items-stretch overflow-hidden">
+      <div className="mx-auto flex min-h-9 w-full max-w-[1180px] items-stretch overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span className="inline-flex shrink-0 items-center bg-ticker-dark px-3 py-2.5 text-[0.7rem] font-extrabold tracking-[0.06em] text-gray-200">
           MATCHES
         </span>
 
-        <button
-          type="button"
-          className="inline-flex min-w-0 items-center gap-[7px] overflow-hidden text-ellipsis whitespace-nowrap px-3.5 py-2 text-gray-200 transition-colors hover:bg-white/10"
-          data-active="true"
+        <Link
+          to="/"
+          className="inline-flex shrink-0 items-center gap-[7px] whitespace-nowrap px-3.5 py-2 text-gray-200 transition-colors hover:bg-white/10"
           onClick={() => dispatch(setTab('live'))}
         >
-          <span
-            className="size-2 shrink-0 rounded-full bg-gray-400 data-[live=true]:animate-dot data-[live=true]:bg-green-500"
-            data-live={!paused && !derived?.result}
-            aria-hidden="true"
-          />
           <strong>{teamAShort} vs {teamBShort}</strong>
           <span className="opacity-55">—</span>
           <span>{derived?.result ? 'Finished' : activeScore}</span>
           <span className="rounded-[3px] bg-danger px-1.5 py-0.5 text-[0.62rem] font-extrabold tracking-[0.04em] text-white">
             {statusTag}
           </span>
-        </button>
+        </Link>
       </div>
     </div>
   );

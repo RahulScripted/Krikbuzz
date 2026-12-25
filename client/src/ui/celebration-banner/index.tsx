@@ -13,6 +13,7 @@ const TONES: Record<string, string> = {
 export function CelebrationBanner() {
   const dispatch = useAppDispatch();
   const banner = useAppSelector((s) => s.match.banner);
+  const tab = useAppSelector((s) => s.match.tab);
 
   useEffect(() => {
     if (!banner) return;
@@ -21,7 +22,8 @@ export function CelebrationBanner() {
     return () => clearTimeout(timer);
   }, [banner, dispatch]);
 
-  if (!banner) return null;
+  // The chat has its own reactions; a floating toast would cover them.
+  if (!banner || tab === 'chat') return null;
 
   const moment = banner.tone === 'four' ? '4' : banner.tone === 'six' ? '6' : banner.tone === 'wicket' ? 'W' : null;
 

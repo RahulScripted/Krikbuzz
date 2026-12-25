@@ -1,19 +1,22 @@
-import { AskAI } from '@/components/ask-ai';
-import { FanChat } from '@/components/fan-chat';
-import { Graphs } from '@/components/graphs';
+import { lazy, Suspense, useEffect } from 'react';
 import { HeroBoard } from '@/components/hero-board';
 import { InningsSummaries } from '@/components/innings-summary';
 import { MatchHeader } from '@/components/match-header';
-import { MatchInfo } from '@/components/match-info';
 import { OverFeed } from '@/components/over-feed';
-import { Overs } from '@/components/overs';
-import { Predictions } from '@/components/predictions';
-import { Scorecard } from '@/components/scorecard';
 import { SidePanel } from '@/components/side-panel';
-import { Squads } from '@/components/squads';
 import type { Connection } from '@/lib/feed';
 import type { Derived, MatchView } from '@/lib/match';
 import { useAppSelector } from '@/store/hooks';
+
+const FanChat = lazy(() => import('@/components/fan-chat').then((m) => ({ default: m.FanChat })));
+const Graphs = lazy(() => import('@/components/graphs').then((m) => ({ default: m.Graphs })));
+const MatchInfo = lazy(() => import('@/components/match-info').then((m) => ({ default: m.MatchInfo })));
+const Overs = lazy(() => import('@/components/overs').then((m) => ({ default: m.Overs })));
+const Predictions = lazy(() => import('@/components/predictions').then((m) => ({ default: m.Predictions })));
+const Scorecard = lazy(() => import('@/components/scorecard').then((m) => ({ default: m.Scorecard })));
+const Squads = lazy(() => import('@/components/squads').then((m) => ({ default: m.Squads })));
+
+const TabFallback = <div className="h-48 animate-pulse rounded-lg border border-line bg-[#f6f8f7]" role="status" aria-label="Loading tab" />;
 
 interface Props {
   matchId: string;
@@ -27,6 +30,10 @@ interface Props {
 export function MatchCentrePage({ matchId, view, derived, connection, paused }: Props) {
   const tab = useAppSelector((s) => s.match.tab);
   const isAdmin = useAppSelector((s) => s.auth.user?.role === 'admin');
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [tab]);
 
   return (
     <>
@@ -45,24 +52,25 @@ export function MatchCentrePage({ matchId, view, derived, connection, paused }: 
               <OverFeed view={view} derived={derived} />
             </>
           )}
-          {tab === 'scorecard' && (
-            <>
-              <HeroBoard view={view} derived={derived} />
-              <Scorecard derived={derived} />
-            </>
-          )}
-          {tab === 'squads' && <Squads view={view} />}
-          {tab === 'overs' && <Overs view={view} derived={derived} />}
-          {tab === 'graphs' && <Graphs view={view} derived={derived} />}
-          {tab === 'predictions' && <Predictions derived={derived} matchId={matchId} />}
-          {tab === 'chat' && <FanChat matchId={matchId} />}
-          {tab === 'ask' && <AskAI matchId={matchId} />}
-          {tab === 'info' && <MatchInfo view={view} />}
+          <Suspense fallback={TabFallback}>
+            {tab === 'scorecard' && (
+              <>
+                <HeroBoard view={view} derived={derived} />
+                <Scorecard derived={derived} />
+              </>
+            )}
+            {tab === 'squads' && <Squads view={view} />}
+            {tab === 'overs' && <Overs view={view} derived={derived} />}
+            {tab === 'graphs' && <Graphs view={view} derived={derived} />}
+            {tab === 'predictions' && <Predictions derived={derived} matchId={matchId} />}
+            {tab === 'chat' && <FanChat matchId={matchId} />}
+            {tab === 'info' && <MatchInfo view={view} />}
+          </Suspense>
         </div>
 
         {isAdmin && <SidePanel view={view} derived={derived} matchId={matchId} />}
       </div>
-      <InningsSummaries matchId={matchId} />
+      <InningsSummaries matchId={matchId} derived={derived} />
     </>
   );
 }

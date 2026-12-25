@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { GeminiAssistant } from '../src/social/gemini.js';
+import { GeminiAssistant, SITE_SUPPORT } from '../src/social/gemini.js';
 import type { BallMessage } from '../src/match/messages.js';
 
 const ball = {
@@ -26,6 +26,15 @@ describe('GeminiAssistant', () => {
     }, 'Bengaluru Blasters');
     expect(summary.highlights).toHaveLength(3);
     expect(summary.summary).toContain('42/2');
+  });
+
+  it('answers site, developer and live-match questions without a key', async () => {
+    const ai = new GeminiAssistant();
+    expect((await ai.siteAnswer('What is Krikbuzz?')).answer).toContain('cricket match centre');
+    expect((await ai.siteAnswer('Who is the developer?')).answer).toContain('Rahul Goswami');
+    expect((await ai.siteAnswer('Who is winning?', 'A vs B. A are 40/1 after 5 overs.')).answer).toContain('40/1');
+    expect((await ai.siteAnswer('hi')).answer).toMatch(/Ask me about the match/);
+    expect((await ai.siteAnswer('tell me a recipe')).answer).toBe(SITE_SUPPORT);
   });
 
   it('uses Gemini for ball-only commentary and rejects new numeric claims', async () => {

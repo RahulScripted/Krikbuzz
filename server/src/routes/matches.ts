@@ -42,7 +42,19 @@ export function matchRoutes(matches: MatchService, simulators: Map<string, Simul
     const raw = req.query.since;
     const since = raw === undefined || raw === '' ? 0 : Number(raw);
     if (!Number.isInteger(since) || since < 0) throw badRequest('since must be a non-negative integer');
-    res.json({ balls: await matches.ballsSince(id, since) });
+    const rawLimit = req.query.limit;
+    const rawOffset = req.query.offset;
+    const limit = rawLimit === undefined || rawLimit === '' ? undefined : Number(rawLimit);
+    const offset = rawOffset === undefined || rawOffset === '' ? 0 : Number(rawOffset);
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > 2000)) {
+      throw badRequest('limit must be between 1 and 2000');
+    }
+    if (!Number.isInteger(offset) || offset < 0) {
+      throw badRequest('offset must be a non-negative integer');
+    }
+    const all = await matches.ballsSince(id, since);
+    const balls = limit === undefined ? all.slice(offset) : all.slice(offset, offset + limit);
+    res.json({ balls });
   });
 
   r.get('/:id/commentary', async (req, res) => {

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Db } from '../db/pool.js';
 import { requireAuth } from '../auth/middleware.js';
 import { checkPassword, hashPassword, signToken, type AuthUser } from '../auth/tokens.js';
+import { decryptAuthPayload, encryptAuthPayload, isEncryptedBody } from '../auth/crypto.js';
 import { conflict, HttpError, parseBody } from '../lib/http.js';
 
 const signupSchema = z.object({
@@ -16,6 +17,17 @@ const signupSchema = z.object({
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1),
   password: z.string().min(1).max(200),
+});
+
+const profileSchema = z.object({
+  email: z.email().max(200).transform((e) => e.toLowerCase().trim()),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(50)
+    .regex(/^[\p{L}\p{M}\p{N} .'-]+$/u, 'Name may contain letters, numbers, spaces, apostrophes, periods, and hyphens'),
+});
+
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(200),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(200),
 });
 
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -50,7 +62,9 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
   const r = Router();
 
   r.post('/signup', limitAuthAttempts, async (req, res) => {
-    const body = parseBody(signupSchema, req.body);
+    const encrypted = isEncryptedBody(req.body);
+    const raw = decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY);
+    const body = parseBody(signupSchema, raw);
     const hash = await hashPassword(body.password);
     try {
       // Role is always 'fan' here: admins are only created by the server's seed.
@@ -60,7 +74,8 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
         [body.email, hash, body.name],
       );
       const user = publicUser(rows[0]);
-      res.status(201).json({ token: signToken(user, jwtSecret), user });
+      const responseBody = { token: signToken(user, jwtSecret), user };
+      res.status(201).json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
     } catch (err) {
       if ((err as { code?: string }).code === '23505') throw conflict('email_taken', 'An account with this email already exists');
       throw err;
@@ -68,7 +83,9 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
   });
 
   r.post('/login', limitAuthAttempts, async (req, res) => {
-    const body = parseBody(loginSchema, req.body);
+    const encrypted = isEncryptedBody(req.body);
+    const raw = decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY);
+    const body = parseBody(loginSchema, raw);
     const { rows } = await db.query<UserRow>(
       'SELECT id, email, name, role, password_hash FROM users WHERE email = $1',
       [body.email],
@@ -79,11 +96,49 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
       throw new HttpError(401, 'invalid_credentials', 'Email or password is wrong');
     }
     const user = publicUser(row);
-    res.json({ token: signToken(user, jwtSecret), user });
+    const responseBody = { token: signToken(user, jwtSecret), user };
+    res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
   });
 
   r.get('/me', requireAuth, (req, res) => {
     res.json({ user: req.user });
+  });
+
+  r.post('/logout', requireAuth, (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  /** Change the fan's display name and email. Returns a fresh token for the new claims. */
+  r.patch('/profile', requireAuth, limitAuthAttempts, async (req, res) => {
+    const body = parseBody(profileSchema, req.body);
+    try {
+      const { rows } = await db.query<UserRow>(
+        `UPDATE users SET name = $2, email = $3 WHERE id = $1
+         RETURNING id, email, name, role, password_hash`,
+        [req.user!.id, body.name, body.email],
+      );
+      if (!rows[0]) throw new HttpError(404, 'not_found', 'This account was not found.');
+      const user = publicUser(rows[0]);
+      res.json({ token: signToken(user, jwtSecret), user });
+    } catch (err) {
+      if ((err as { code?: string }).code === '23505') throw conflict('email_taken', 'An account with this email already exists');
+      throw err;
+    }
+  });
+
+  /** Change the fan's password after checking the current one. */
+  r.patch('/password', requireAuth, limitAuthAttempts, async (req, res) => {
+    const body = parseBody(passwordSchema, req.body);
+    const { rows } = await db.query<{ password_hash: string }>(
+      'SELECT password_hash FROM users WHERE id = $1',
+      [req.user!.id],
+    );
+    if (!rows[0] || !(await checkPassword(body.currentPassword, rows[0].password_hash))) {
+      throw new HttpError(401, 'wrong_password', 'Your current password is wrong.');
+    }
+    const hash = await hashPassword(body.newPassword);
+    await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user!.id, hash]);
+    res.json({ ok: true });
   });
 
   return r;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { fireFourCannon, fireSixCannon, fireWicketBurst, fireWinCannon, stopConfetti } from '@/lib/confetti';
+import { fireMilestone, fireSixCannon, fireWicketBurst, fireWinCannon, stopConfetti } from '@/lib/confetti';
 import { mark, type Derived, type MatchView } from '@/lib/match';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setAnnouncement, showBanner } from '@/store/matchSlice';
@@ -13,6 +13,7 @@ export function useCelebrations(view: MatchView | null, derived: Derived | null)
   const effectsEnabled = useAppSelector((s) => s.match.effectsEnabled);
   const lastCelebratedSeqRef = useRef<number | null>(null);
   const celebratedWinCycleRef = useRef<number | null>(null);
+  const milestoneRef = useRef<{ cycle: number; innings: number; runs: number } | null>(null);
   const sawLiveInProgressCycleRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -46,18 +47,47 @@ export function useCelebrations(view: MatchView | null, derived: Derived | null)
       );
     }
 
+    const alertsAllowed =
+      typeof Notification !== 'undefined' &&
+      Notification.permission === 'granted' &&
+      localStorage.getItem('krikbuzz.notify') !== '0';
+
+    const sendNotification = (title: string, body: string) => {
+      if (!alertsAllowed) return;
+      try {
+        new Notification(title, { body, icon: '/logo.svg' });
+      } catch {
+        // Ignore environments where Notification constructor is restricted.
+      }
+    };
+
     for (const ball of newBalls) {
       const id = Date.now() + ball.seq;
       if (ball.runsBat === 6) {
         if (effectsEnabled) fireSixCannon();
         dispatch(showBanner({ id, tone: 'six', title: 'MAXIMUM SIX!', subtitle: `${ball.batter.name} launches it over the ropes` }));
+        if (document.hidden) {
+          sendNotification(`Krikbuzz · SIX! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${ball.over}.${ball.ballInOver})`);
+        }
       } else if (ball.runsBat === 4) {
-        if (effectsEnabled) fireFourCannon();
+        // Boundaries keep the banner; confetti is saved for sixes, wickets and milestones.
         dispatch(showBanner({ id, tone: 'four', title: 'FOUR!', subtitle: `${ball.batter.name} finds the boundary` }));
+        if (document.hidden) {
+          sendNotification(`Krikbuzz · FOUR! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${ball.over}.${ball.ballInOver})`);
+        }
       } else if (ball.wicket) {
         if (effectsEnabled) fireWicketBurst();
         dispatch(showBanner({ id, tone: 'wicket', title: 'WICKET!', subtitle: `${ball.wicket.playerName} (${ball.wicket.type})` }));
+        sendNotification(`Krikbuzz · WICKET! ${ball.wicket.playerName}`, `${ball.wicket.type} · ${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets}`);
       }
+
+      // A short gold burst when the batting side passes 50, 100, 150 or 200.
+      const previous = milestoneRef.current;
+      const sameInnings = previous && previous.cycle === ball.cycle && previous.innings === ball.innings;
+      const before = sameInnings ? previous!.runs : 0;
+      const crossed = [50, 100, 150, 200].find((mark) => before < mark && ball.score.runs >= mark);
+      milestoneRef.current = { cycle: ball.cycle, innings: ball.innings, runs: ball.score.runs };
+      if (crossed && effectsEnabled) fireMilestone();
     }
   }, [view, effectsEnabled, dispatch]);
 

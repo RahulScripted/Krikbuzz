@@ -4,15 +4,92 @@ import { commentaryFor } from './rules.js';
 
 type GeminiReply = { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
 
-/** Small Gemini REST adapter. Calls have a hard timeout and always have safe fallbacks. */
+export const SITE_SUPPORT =
+  'I’m sorry, that is out of my knowledge. Please contact our support group at support@krikbuzz.com.';
+
+export const SITE_ABOUT =
+  'Krikbuzz Live is a cricket match centre. You can follow a live demo match ball by ball, read the scorecard, squads, overs and graphs, make predictions, and talk with other fans in the chat. All match data is fictional.';
+
+export const DEVELOPER_ANSWER =
+  'Krikbuzz is built by Rahul Goswami, a Junior Software Engineer – Frontend at Mintifi (Mumbai, June 2025 – Present) with 1.7+ years of experience. He builds production web and mobile apps with React.js, Next.js, TypeScript, React Native (Expo), Redux Toolkit, TanStack Query, Node.js, and Express.js. At Mintifi, he serves 25K+ active customers, improved dashboard performance by ~30% (Lighthouse 70→91), built 4 configurable loan-offer modules, integrated Paytm/PayU, and migrated a legacy React 15 portal to Next.js with QR scanning, TOTP, RBAC, and VAPT fixes (~40% fewer manual errors). He holds a B.Tech in IT from Bankura Unnayani Institute of Engineering (CGPA 8.29/10), built Imagify (AI Image Generation SaaS, top 3 department project), is 3-Star on CodeChef (explosion_king, peak 1689), and solved 388+ LeetCode problems (RahulScripted, peak 1712). Email: goswami.rahul1002@gmail.com.';
+
+const SITE_PROMPT = [
+  'You are the Krikbuzz Live website assistant.',
+  'Krikbuzz is a cricket match centre. It has live scores, ball-by-ball commentary, a scorecard, squads, overs,',
+  'graphs (worm, run rate, partnerships, overs), predictions with a leaderboard, fan chat with reactions,',
+  'innings summaries, and an admin-only simulator. All match data in this demo is fictional.',
+  `The developer of Krikbuzz is Rahul Goswami. Use these facts when someone asks who built the site: ${DEVELOPER_ANSWER}`,
+  'Answer in 1 to 3 short sentences in plain, simple English.',
+  'Answer questions about Krikbuzz, its developer, cricket, the live match, or the fan account on this site. Greetings are welcome.',
+  'When live match facts are given, use only those facts for match questions. Never invent players, numbers, or results.',
+  `If the question is outside Krikbuzz, reply exactly: ${SITE_SUPPORT}`,
+  'Do not invent features, numbers, prices, or policies.',
+].join('\n');
+
+const DEVELOPER_QUESTION =
+  /who\s+(made|built|created|developed)|developer|creator|author|owner|rahul\s*goswami|about\s+(you|yourself)|your\s+(maker|developer)/;
+
+function isGreeting(question: string): boolean {
+  return /^(hi+|hey+|hello+|helo|hlw|hlo|yo|namaste|good\s+(morning|afternoon|evening))\b/i.test(question.trim());
+}
+
+/** Local answers used when Gemini is off or fails. Never invents facts. */
+function localSiteAnswer(question: string, matchFacts?: string | null): string {
+  const q = question.toLowerCase();
+  // A greeting on its own gets a short welcome; a greeting with a question falls through.
+  if (isGreeting(question) && question.trim().split(/\s+/).length <= 3) {
+    return 'Hello! Ask me about the match, the scorecard, predictions, fan chat, this website, or who built it.';
+  }
+  if (/thank/.test(q)) return 'You are welcome. Enjoy the match!';
+  if (DEVELOPER_QUESTION.test(q)) {
+    return DEVELOPER_ANSWER;
+  }
+  if (/what\s+is\s+krikbuzz|what'?s\s+krikbuzz|about\s+(this|the)\s+(site|website|app)|what\s+(does|do)\s+(krikbuzz|this site)/.test(q)) {
+    return SITE_ABOUT;
+  }
+  if (/predict|leaderboard|points/.test(q)) {
+    return 'In Predictions, pick the run bucket for an over before it starts. An exact pick earns 10 points and a near miss earns 3. The leaderboard shows the top fans for the current match.';
+  }
+  if (/reaction|emoji|chat|abuse|message/.test(q)) {
+    return 'Fan chat lets you send messages and cricket reactions. Keep it friendly: abuse is blocked, and you can send 5 messages in 10 seconds.';
+  }
+  if (/login|log in|sign\s?up|account|register|captcha|password/.test(q)) {
+    return 'Use the Log in button in the header. You can create an account on the same page. A short sum checks that you are not a robot.';
+  }
+  if (/data|real|fake|demo|fictional/.test(q)) {
+    return 'All matches on Krikbuzz are a demo. The players, teams, and scores are fictional and the match runs on a live simulator.';
+  }
+  if (matchFacts && /match|score|winning|playing|current|today|target|ov(er)?s|batter|bowler|team/.test(q)) {
+    return `${matchFacts} Open the Live tab for ball by ball updates.`;
+  }
+  if (/graph|worm|partnership|run rate/.test(q)) {
+    return 'The Graphs tab shows win probability, partnerships, runs per over, run rate, and the worm for both innings.';
+  }
+  if (/score|batter|bowler|over|wicket|target|result|match/.test(q)) {
+    return 'Open the Live or Scorecard tab to see the score, batters, bowlers, and the last over. The match updates ball by ball.';
+  }
+  if (/support|contact|help|email/.test(q)) return SITE_SUPPORT;
+  return SITE_SUPPORT;
+}
+
+/** Small Gemini REST adapter. Calls have a hard timeout, circuit breaker, and safe fallbacks. */
 export class GeminiAssistant {
+  private failures = 0;
+  private circuitOpenUntil = 0;
+
   constructor(
     private apiKey?: string,
-    private model = 'gemini-3.8-flash',
+    private model = 'gemini-flash-latest',
+    private groqKey?: string,
+    private groqModel = 'openai/gpt-oss-120b',
   ) {}
 
+  get circuitState(): 'closed' | 'open' {
+    return Date.now() < this.circuitOpenUntil ? 'open' : 'closed';
+  }
+
   get enabled(): boolean {
-    return Boolean(this.apiKey);
+    return Boolean(this.apiKey || this.groqKey);
   }
 
   async commentary(ball: BallMessage): Promise<{ text: string; source: 'gemini' | 'template' }> {
@@ -43,6 +120,22 @@ export class GeminiAssistant {
     if (!answer) return null;
     const verdict = answer.trim().toUpperCase();
     return verdict === 'BLOCK' ? true : verdict === 'ALLOW' ? false : null;
+  }
+
+  /** Answers questions about the Krikbuzz website itself. Unknown topics get the support line. */
+  async siteAnswer(question: string, matchFacts?: string | null): Promise<{ answer: string; source: 'gemini' | 'local' }> {
+    // The developer answer is fixed text, so the full background is always given.
+    if (DEVELOPER_QUESTION.test(question.toLowerCase())) return { answer: DEVELOPER_ANSWER, source: 'local' };
+    if (isGreeting(question)) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
+    if (!this.enabled) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
+    const facts = matchFacts ? `\nLive match facts: ${matchFacts}` : '';
+    const raw = await this.generate(`${SITE_PROMPT}${facts}\nQuestion: ${JSON.stringify(question)}`, 220, 2600).catch(() => null);
+    // Models may wrap the answer over lines; one paragraph reads better in the chat bubble.
+    const answer = raw?.replace(/\s+/g, ' ').trim();
+    if (!answer || answer.length > 600) {
+      return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
+    }
+    return { answer, source: 'gemini' };
   }
 
   /** Rephrases only an already-grounded answer; numeric additions are rejected. */
@@ -97,12 +190,35 @@ export class GeminiAssistant {
     }
   }
 
+  /** Uses Gemini first, then Groq when Gemini is off, out of quota, or fails. Protected by a circuit breaker. */
   private async generate(prompt: string, maxOutputTokens: number, timeoutMs: number): Promise<string | null> {
-    if (!this.apiKey) return null;
+    if (Date.now() < this.circuitOpenUntil) return null;
+    if (this.apiKey) {
+      const text = await this.geminiGenerate(prompt, maxOutputTokens, timeoutMs).catch(() => null);
+      if (text) {
+        this.failures = 0;
+        return text;
+      }
+    }
+    if (this.groqKey) {
+      const text = await this.groqGenerate(prompt, Math.max(512, maxOutputTokens), timeoutMs).catch(() => null);
+      if (text) {
+        this.failures = 0;
+        return text;
+      }
+    }
+    this.failures += 1;
+    if (this.failures >= 3) {
+      this.circuitOpenUntil = Date.now() + 30_000;
+    }
+    return null;
+  }
+
+  private async geminiGenerate(prompt: string, maxOutputTokens: number, timeoutMs: number): Promise<string | null> {
     const model = encodeURIComponent(this.model);
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey ?? '' },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: { temperature: 0.2, maxOutputTokens },
@@ -112,6 +228,24 @@ export class GeminiAssistant {
     if (!response.ok) throw new Error(`Gemini returned ${response.status}`);
     const body = (await response.json()) as GeminiReply;
     const text = body.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim();
+    return text || null;
+  }
+
+  private async groqGenerate(prompt: string, maxOutputTokens: number, timeoutMs: number): Promise<string | null> {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${this.groqKey ?? ''}` },
+      body: JSON.stringify({
+        model: this.groqModel,
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2,
+        max_tokens: maxOutputTokens,
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) throw new Error(`Groq returned ${response.status}`);
+    const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const text = body.choices?.[0]?.message?.content?.trim();
     return text || null;
   }
 

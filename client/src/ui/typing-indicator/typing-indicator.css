@@ -1,0 +1,102 @@
+/*
+From Uiverse.io by aaronross1 - https://uiverse.io/aaronross1/wicked-rat-49
+MIT License, Copyright (c) mobinkakei, mobinkakei (Mobeen), aaronross1
+*/
+
+.kb-typing {
+  display: inline-block;
+  vertical-align: middle;
+  width: 60px;
+  height: 30px;
+  position: relative;
+  z-index: 4;
+}
+
+.kb-typing__circle {
+  width: 8px;
+  height: 8px;
+  position: absolute;
+  border-radius: 50%;
+  background-color: #000;
+  left: 15%;
+  transform-origin: 50%;
+  animation: kb-typing-circle 0.5s alternate infinite ease;
+}
+
+@keyframes kb-typing-circle {
+  0% {
+    top: 20px;
+    height: 5px;
+    border-radius: 50px 50px 25px 25px;
+    transform: scaleX(1.7);
+  }
+
+  40% {
+    height: 8px;
+    border-radius: 50%;
+    transform: scaleX(1);
+  }
+
+  100% {
+    top: 0%;
+  }
+}
+
+.kb-typing__circle:nth-child(2) {
+  left: 45%;
+  animation-delay: 0.2s;
+}
+
+.kb-typing__circle:nth-child(3) {
+  left: auto;
+  right: 15%;
+  animation-delay: 0.3s;
+}
+
+.kb-typing__shadow {
+  width: 5px;
+  height: 4px;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.2);
+  position: absolute;
+  top: 30px;
+  transform-origin: 50%;
+  z-index: 3;
+  left: 15%;
+  filter: blur(1px);
+  animation: kb-typing-shadow 0.5s alternate infinite ease;
+}
+
+@keyframes kb-typing-shadow {
+  0% {
+    transform: scaleX(1.5);
+  }
+
+  40% {
+    transform: scaleX(1);
+    opacity: 0.7;
+  }
+
+  100% {
+    transform: scaleX(0.2);
+    opacity: 0.4;
+  }
+}
+
+.kb-typing__shadow:nth-child(4) {
+  left: 45%;
+  animation-delay: 0.2s;
+}
+
+.kb-typing__shadow:nth-child(5) {
+  left: auto;
+  right: 15%;
+  animation-delay: 0.3s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-typing__circle,
+  .kb-typing__shadow {
+    animation: none;
+  }
+}

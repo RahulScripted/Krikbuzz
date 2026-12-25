@@ -1,60 +1,106 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Trophy } from 'lucide-react';
-import type { Derived } from '@/lib/match';
-import { api } from '@/lib/api';
-import { useAuthGate } from '@/hooks/useAuthGate';
-import { useAppSelector } from '@/store/hooks';
-import { LoginRequired, LoginRequiredSkeleton } from '@/ui/login-required';
-import { EmptyState } from '@/ui/empty';
-import { CricketError } from '@/ui/cricket-error';
-import type { TeamSide, TeamVoteKind } from '@/types/api';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Trophy, Lock, CheckCircle2, Sparkles } from "lucide-react";
 
-const BUCKETS = ['0-5', '6-10', '11+'] as const;
+import type { Derived } from "@/lib/match";
+import { api } from "@/lib/api";
+import { useAuthGate } from "@/hooks/useAuthGate";
+import { useAppSelector } from "@/store/hooks";
+
+import { LoginRequired, LoginRequiredSkeleton } from "@/ui/login-required";
+import { EmptyState } from "@/ui/empty";
+import { LeaderboardSkeleton } from "@/ui/skeletons";
+import { CricketError } from "@/ui/cricket-error";
+
+import { LeaderboardCard } from "@/components/ui/leaderboard-card";
+import { DonutChart } from "@/components/ui/chart-donut";
+
+import type { TeamSide, TeamVoteKind } from "@/types/api";
+
+const BUCKETS = ["0-5", "6-10", "11+"] as const;
+
 type Bucket = (typeof BUCKETS)[number];
 
-export function Predictions({ derived, matchId }: { derived: Derived; matchId: string }) {
+type SavedPrediction = {
+  innings: number;
+  over: number;
+  bucket: string;
+};
+
+export function Predictions({
+  derived,
+  matchId,
+}: {
+  derived: Derived;
+  matchId: string;
+}) {
   const { user, loading } = useAuthGate();
   const navigate = useNavigate();
+
   const token = useAppSelector((s) => s.auth.token);
   const queryClient = useQueryClient();
-  const ballCount = useAppSelector((s) => s.match.view?.balls.length ?? 0);
 
-  const [bucket, setBucket] = useState<Bucket>('6-10');
-  const [saved, setSaved] = useState<{ over: number; bucket: string } | null>(null);
+  // User selections
+  const [bucket, setBucket] = useState<Bucket>("6-10");
+  const [selectedWinner, setSelectedWinner] = useState<TeamSide | null>(null);
+
+  // Successfully submitted over prediction
+  const [saved, setSaved] = useState<SavedPrediction | null>(null);
 
   const nextOver = derived.thisOver.number + 1;
   const innings = derived.cards.at(-1)?.innings ?? 1;
 
   const board = useQuery({
-    queryKey: ['leaderboard', matchId, ballCount],
+    queryKey: ["leaderboard", matchId],
     queryFn: () => api.leaderboard(matchId),
     enabled: Boolean(user),
-    refetchOnWindowFocus: false,
-  });
-  const teamPoll = useQuery({
-    queryKey: ['team-votes', matchId, ballCount],
-    queryFn: () => api.teamVotes(matchId, token ?? undefined),
-    refetchInterval: 4000,
+    placeholderData: (prev) => prev,
+    refetchInterval: 10000,
     refetchOnWindowFocus: false,
   });
 
+  const teamPoll = useQuery({
+    queryKey: ["team-votes", matchId],
+    queryFn: () => api.teamVotes(matchId, token ?? undefined),
+    placeholderData: (prev) => prev,
+    refetchInterval: 10000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Over prediction mutation
   const predict = useMutation({
-    mutationFn: () => api.predict(matchId, token!, { innings, over: nextOver, bucket }),
+    mutationFn: () =>
+      api.predict(matchId, token!, {
+        innings,
+        over: nextOver,
+        bucket,
+      }),
+
     onSuccess: (res) => {
-      setSaved({ over: res.prediction.over, bucket: res.prediction.bucket });
+      setSaved({
+        innings,
+        over: res.prediction.over,
+        bucket: res.prediction.bucket,
+      });
+
       void board.refetch();
     },
   });
+
+  // Winner prediction and separate fan support poll
   const vote = useMutation({
-    mutationFn: ({ kind, team }: { kind: TeamVoteKind; team: TeamSide }) => api.voteTeam(matchId, token!, kind, team),
+    mutationFn: ({ kind, team }: { kind: TeamVoteKind; team: TeamSide }) =>
+      api.voteTeam(matchId, token!, kind, team),
+
     onSuccess: (snapshot) => {
-      queryClient.setQueryData(['team-votes', matchId, ballCount], snapshot);
+      queryClient.setQueryData(["team-votes", matchId], snapshot);
     },
   });
 
-  if (loading) return <LoginRequiredSkeleton />;
+  if (loading) {
+    return <LoginRequiredSkeleton />;
+  }
 
   if (!user) {
     return (
@@ -63,180 +109,559 @@ export function Predictions({ derived, matchId }: { derived: Derived; matchId: s
         title="Call it before it happens"
         description="Make your picks and follow the leaderboard. Log in to join in."
         sideHeading="What you can predict"
-        examples={['Who wins the match?', 'Runs in the next over', 'Does a wicket fall next over?']}
+        examples={[
+          "Who wins the match?",
+          "Runs in the next over",
+          "Follow live fan polls",
+        ]}
         lockedInputText="Log in to lock your pick"
-        onLogin={() => navigate('/login')}
-        onSignup={() => navigate('/login?mode=signup')}
+        onLogin={() => navigate("/login")}
+        onSignup={() => navigate("/login?mode=signup")}
       />
     );
   }
 
-  const busy = predict.isPending;
-  const failure = predict.error instanceof Error ? predict.error.message : null;
   const rows = board.data?.leaderboard ?? [];
-  const teamLabels: Record<TeamSide, string> = { A: derived.names.A, B: derived.names.B };
+  const scoredRows = rows.filter((r) => r.points > 0);
+  const busy = predict.isPending;
+
+  const teamLabels: Record<TeamSide, string> = {
+    A: derived.names.A,
+    B: derived.names.B,
+  };
+
   const inningsState = derived.state.current;
-  const ballsLeft = Math.max(0, (derived.state.oversPerInnings * 6) - inningsState.legalBalls);
-  const runsNeeded = inningsState.target === null ? null : Math.max(0, inningsState.target - inningsState.runs);
+  const battingTeamName = teamLabels[inningsState.battingTeam];
+
+  const ballsLeft = Math.max(
+    0,
+    derived.state.oversPerInnings * 6 - inningsState.legalBalls,
+  );
+
+  const runsNeeded =
+    inningsState.target === null
+      ? null
+      : Math.max(0, inningsState.target - inningsState.runs);
+
   const currentOvers = `${Math.floor(inningsState.legalBalls / 6)}.${inningsState.legalBalls % 6}`;
-  const analysis = inningsState.innings === 2 && inningsState.target !== null
-    ? `${teamLabels[inningsState.battingTeam]} need ${runsNeeded} from ${ballsLeft} balls${ballsLeft > 0 ? ` (required rate ${(runsNeeded! * 6 / ballsLeft).toFixed(2)} per over)` : ''}. Current score: ${inningsState.runs}/${inningsState.wickets} after ${currentOvers} overs.`
-    : `${teamLabels[inningsState.battingTeam]} are ${inningsState.runs}/${inningsState.wickets} after ${currentOvers} overs, scoring at ${derived.cards.at(-1)?.runRate ?? '0.00'} per over.`;
+
+  const currentRR = Number(derived.cards.at(-1)?.runRate ?? 7.5) || 7.5;
+
+  // -----------------------------------------
+  // AI MATCH WINNER PROBABILITY
+  // -----------------------------------------
+
+  let battingWinPct = 55;
+
+  if (inningsState.innings === 2 && runsNeeded !== null) {
+    const rrr =
+      ballsLeft > 0 ? (runsNeeded * 6) / ballsLeft : runsNeeded > 0 ? 36 : 0;
+
+    const raw =
+      1 /
+      (1 +
+        Math.exp((rrr - currentRR) * 0.6 + (inningsState.wickets - 3) * 0.25));
+
+    battingWinPct = Math.round(Math.max(8, Math.min(92, raw * 100)));
+  } else {
+    const raw = 50 + (currentRR - 7.5) * 4 - inningsState.wickets * 3;
+
+    battingWinPct = Math.round(Math.max(20, Math.min(82, raw)));
+  }
+
+  const probA =
+    inningsState.battingTeam === "A" ? battingWinPct : 100 - battingWinPct;
+
+  const probB = 100 - probA;
+
+  const favoredTeam = probA >= probB ? teamLabels.A : teamLabels.B;
+
+  const favoredPct = Math.max(probA, probB);
+
+  // -----------------------------------------
+  // AI NEXT OVER RUN PROBABILITY
+  // -----------------------------------------
+
+  const lowPct = Math.round(
+    Math.max(12, Math.min(45, 34 - (currentRR - 7) * 3)),
+  );
+
+  const highPct = Math.round(
+    Math.max(14, Math.min(45, 18 + (currentRR - 7) * 3.5)),
+  );
+
+  const midPct = 100 - lowPct - highPct;
+
+  const likelyBucket =
+    midPct >= lowPct && midPct >= highPct
+      ? "6-10"
+      : highPct > lowPct
+        ? "11+"
+        : "0-5";
+
+  const analysis =
+    inningsState.innings === 2 && inningsState.target !== null
+      ? `${battingTeamName} need ${runsNeeded} from ${ballsLeft} balls. Current score: ${inningsState.runs}/${inningsState.wickets} after ${currentOvers} overs.`
+      : `${favoredTeam} have a stronger estimated win probability (${favoredPct}%). Current scoring rate: ${currentRR.toFixed(2)} runs per over with ${10 - inningsState.wickets} wickets in hand.`;
+
+  // -----------------------------------------
+  // USER PREDICTION STATES
+  // -----------------------------------------
+
+  const mineWinner = teamPoll.data?.myVotes.winner;
+
+  const activeWinner = mineWinner?.team ?? selectedWinner;
+
+  // Once the winner prediction exists, no more changes.
+  const winnerLocked = Boolean(mineWinner || teamPoll.data?.result);
+
+  // Separate fan support vote.
+  const myFavorite = teamPoll.data?.myVotes.favorite;
+
+  // Lock the over prediction for this innings + over.
+  const overLocked = Boolean(
+    saved && saved.innings === innings && saved.over === nextOver,
+  );
+
+  const predictionFailure =
+    predict.error instanceof Error ? predict.error.message : null;
+
+  const voteFailure = vote.error instanceof Error ? vote.error.message : null;
 
   return (
-    <section className="rounded-lg border border-line bg-white p-3" aria-labelledby="pred-title">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-        <h2 id="pred-title" className="inline-flex items-center gap-1.5 text-base font-extrabold text-gray-900">
-          <Trophy size={17} aria-hidden="true" /> Over Predictions &amp; Leaderboard
-        </h2>
-        <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[0.7rem] font-extrabold text-brand-dark">
-          {board.data ? `Cycle ${board.data.cycle}` : 'Live'}
-        </span>
-      </div>
+    <div className="flex flex-col gap-5">
+      {/* =====================================
+          PREDICTION MODULES
+      ===================================== */}
 
-      <p className="mb-3 text-[0.86rem] text-muted">
-        Predict the runs in <strong>over {nextOver}</strong> before the first ball.
-        <strong> 10 pts</strong> for an exact match, <strong>3 pts</strong> for the bucket next to it.
-      </p>
+      <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2">
+        {/* =================================
+            MATCH WINNER
+        ================================= */}
 
-      <div className="mb-3 grid grid-cols-3 gap-2.5" role="group" aria-label="Runs bucket">
-        {BUCKETS.map((b) => (
-          <button
-            key={b}
-            type="button"
-            className="flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border-2 border-line-strong bg-white px-2 py-3 text-ink transition-colors hover:border-brand data-[active=true]:border-brand data-[active=true]:bg-brand-soft data-[active=true]:text-brand-dark"
-            data-active={bucket === b}
-            aria-pressed={bucket === b}
-            disabled={busy}
-            onClick={() => setBucket(b)}
-          >
-            <strong className="text-[1.1rem]">{b}</strong>
-            <small className="text-[0.74rem] text-muted">runs</small>
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5">
-        <button
-          type="button"
-          className="inline-flex min-h-11 cursor-pointer items-center rounded-md bg-brand px-4 text-[0.86rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:opacity-60"
-          disabled={busy}
-          onClick={() => predict.mutate()}
+        <section
+          className="flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6"
+          aria-labelledby="winner-title"
         >
-          {busy ? 'Locking…' : `Lock my pick for over ${nextOver}`}
-        </button>
-        {saved && !failure && (
-          <p className="text-[0.82rem] font-semibold text-brand-dark" role="status">
-            Saved: over {saved.over}, {saved.bucket} runs.
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <h3
+              id="winner-title"
+              className="inline-flex items-center gap-1.5 text-[1.02rem] font-extrabold text-ink"
+            >
+              <Trophy size={17} className="text-brand" aria-hidden="true" />
+              Match Winner
+            </h3>
+
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.65rem] font-extrabold text-brand-dark">
+              <Sparkles size={11} />
+              Krikbuzz AI
+            </span>
+          </div>
+
+          <p className="mt-1 text-[0.8rem] text-muted">
+            Who is most likely to win this match?
           </p>
-        )}
-        {failure && (
-          <CricketError title="That pick did not reach the score desk">{failure}</CricketError>
-        )}
+
+          {/* Chart */}
+          <div className="my-4 flex items-center justify-center">
+            <DonutChart
+              title="Krikbuzz AI Match Winner Probability"
+              size={190}
+              totalLabel="Krikbuzz AI"
+              formatValue={(v) => `${v}%`}
+              data={[
+                {
+                  label: teamLabels.A,
+                  value: probA,
+                  color: "#009270",
+                },
+                {
+                  label: teamLabels.B,
+                  value: probB,
+                  color: "#f0a64a",
+                },
+              ]}
+            />
+          </div>
+
+          {/* Winner Selection */}
+          <div className="mt-auto pt-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-1">
+              <h4 className="text-[0.92rem] font-extrabold text-ink">
+                Who will win?
+              </h4>
+
+              <span className="text-[0.7rem] font-semibold text-muted">
+                Earn 10 pts
+              </span>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              {(["A", "B"] as const).map((team) => {
+                const selected = activeWinner === team;
+
+                return (
+                  <button
+                    key={team}
+                    type="button"
+                    disabled={winnerLocked || vote.isPending}
+                    aria-pressed={selected}
+                    onClick={() => setSelectedWinner(team)}
+                    className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border px-3 py-3 text-center text-[0.82rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
+                      selected
+                        ? "border-2 border-brand bg-brand-soft text-brand-dark"
+                        : "border-line-strong bg-white text-ink hover:border-brand"
+                    }`}
+                  >
+                    {selected && <CheckCircle2 size={14} />}
+                    {teamLabels[team]}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={winnerLocked || vote.isPending || !selectedWinner}
+              onClick={() => {
+                if (selectedWinner) {
+                  vote.mutate({
+                    kind: "winner",
+                    team: selectedWinner,
+                  });
+                }
+              }}
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[0.86rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {winnerLocked ? (
+                <>
+                  <Lock size={15} />
+                  Prediction Locked
+                </>
+              ) : vote.isPending ? (
+                "Locking..."
+              ) : (
+                "Lock Match Prediction"
+              )}
+            </button>
+
+            {mineWinner && (
+              <div
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand/25 bg-brand-soft/60 px-3.5 py-2.5"
+                role="status"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-white" aria-hidden="true">
+                    {mineWinner.points === null ? <Lock size={13} /> : <CheckCircle2 size={14} />}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="block text-[0.65rem] font-extrabold uppercase tracking-[0.06em] text-brand-dark/80">
+                      Your Match Pick
+                    </span>
+                    <strong className="block truncate text-[0.84rem] font-extrabold text-ink">
+                      {teamLabels[mineWinner.team]}
+                    </strong>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-[0.68rem] font-extrabold ${
+                    mineWinner.points === null
+                      ? 'bg-white text-brand-dark ring-1 ring-brand/20'
+                      : mineWinner.points > 0
+                        ? 'bg-brand text-white'
+                        : 'bg-[#eef2f0] text-muted'
+                  }`}
+                >
+                  {mineWinner.points === null
+                    ? 'Awaiting result'
+                    : mineWinner.points > 0
+                      ? `+${mineWinner.points} pts`
+                      : '0 pts'}
+                </span>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* =================================
+            NEXT OVER RUNS
+        ================================= */}
+
+        <section
+          className="flex flex-col rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6"
+          aria-labelledby="over-pred-title"
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between gap-2">
+            <h3
+              id="over-pred-title"
+              className="text-[1.02rem] font-extrabold text-ink"
+            >
+              🏏 Next Over Runs
+            </h3>
+
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.65rem] font-extrabold text-brand-dark">
+              <Sparkles size={11} />
+              Krikbuzz AI
+            </span>
+          </div>
+
+          <p className="mt-1 text-[0.8rem] text-muted">
+            Predict the total runs in the upcoming over.
+          </p>
+
+          {/* Next Over Status */}
+          <div className="mt-4 flex justify-end">
+            <span className="inline-flex items-center rounded-full border border-line-strong px-3 py-1.5 text-xs text-muted">
+              NEXT OVER:
+              <span className="ml-1 font-extrabold text-ink">{nextOver}</span>
+            </span>
+          </div>
+
+          {/* Chart */}
+          <div className="my-4 flex items-center justify-center">
+            <DonutChart
+              title="Krikbuzz AI Next Over Run Distribution"
+              size={190}
+              totalLabel="Most likely"
+              formatValue={(v) => `${v}%`}
+              data={[
+                {
+                  label: "0–5 runs",
+                  value: lowPct,
+                  color: "#009270",
+                },
+                {
+                  label: "6–10 runs",
+                  value: midPct,
+                  color: "#3e9ed5",
+                },
+                {
+                  label: "11+ runs",
+                  value: highPct,
+                  color: "#f0a64a",
+                },
+              ]}
+            />
+          </div>
+
+          {/* Prediction Controls */}
+          <div className="mt-auto pt-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-1">
+              <h4 className="text-[0.92rem] font-extrabold text-ink">
+                Predict the runs
+              </h4>
+
+              <span className="text-[0.7rem] font-semibold text-muted">
+                Earn 10 pts
+              </span>
+            </div>
+
+            <div
+              className="mt-2.5 grid grid-cols-3 gap-2.5"
+              role="group"
+              aria-label="Runs bucket"
+            >
+              {BUCKETS.map((b) => {
+                const selected = bucket === b;
+
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    data-active={selected}
+                    aria-pressed={selected}
+                    disabled={overLocked || busy}
+                    onClick={() => setBucket(b)}
+                    className={`flex min-h-12 flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
+                      selected
+                        ? "border-2 border-brand bg-brand-soft text-brand-dark"
+                        : "border-line-strong bg-white text-ink hover:border-brand"
+                    }`}
+                  >
+                    <strong className="text-[1rem]">{b}</strong>
+
+                    <small className="mt-0.5 text-[0.72rem] text-muted">
+                      Runs
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              disabled={busy || overLocked}
+              onClick={() => predict.mutate()}
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[0.86rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {overLocked ? (
+                <>
+                  <Lock size={15} />
+                  Prediction Locked
+                </>
+              ) : busy ? (
+                "Locking..."
+              ) : (
+                `Lock Over ${nextOver} Prediction`
+              )}
+            </button>
+
+            {overLocked && saved && (
+              <p
+                className="mt-2 flex items-center gap-1.5 text-[0.76rem] font-semibold text-brand-dark"
+                role="status"
+              >
+                <CheckCircle2 size={14} />
+                Your pick: {saved.bucket} runs · Locked
+              </p>
+            )}
+
+            {predictionFailure && (
+              <div className="mt-2">
+                <CricketError title="That pick did not reach the score desk">
+                  {predictionFailure}
+                </CricketError>
+              </div>
+            )}
+          </div>
+        </section>
       </div>
 
-      <section className="mt-5 rounded-lg border border-line bg-[#fbfcfb] p-3" aria-labelledby="team-vote-title">
-        <div className="mb-2 border-b border-line pb-2">
-          <h3 id="team-vote-title" className="text-[0.95rem] font-extrabold text-gray-900">Team calls</h3>
-          <p className="mt-0.5 text-[0.78rem] text-muted">Keep the result pick separate from the team you support.</p>
+      {/* =====================================
+          VOTE ERROR
+      ===================================== */}
+
+      {voteFailure && (
+        <CricketError title="Your vote did not reach the score desk">
+          {voteFailure}
+        </CricketError>
+      )}
+
+      {/* =====================================
+          SEPARATE FAN SUPPORT POLL
+      ===================================== */}
+
+      <section
+        className="rounded-2xl border border-line bg-white p-4 shadow-card sm:p-6"
+        aria-labelledby="support-poll-title"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-1">
+          <h3 id="support-poll-title" className="text-[1rem] font-extrabold text-ink">
+            Fan Support Poll
+          </h3>
+          <span className="text-[0.72rem] font-semibold text-muted">
+            {myFavorite ? "Vote recorded" : "Cast your vote"}
+          </span>
         </div>
-        <div className="mb-3 rounded-md bg-white px-3 py-2.5">
-          <p className="text-[0.7rem] font-extrabold uppercase tracking-[0.06em] text-muted">Live match analysis</p>
-          <p className="mt-1 text-[0.84rem] leading-relaxed text-ink">{analysis}</p>
-          <p className="mt-1 text-[0.7rem] text-muted">Based on the live score, wickets, overs and chase requirement.</p>
+        <h4 className="mt-1 text-[0.84rem] font-semibold text-muted">
+          Which team are you backing?
+        </h4>
+        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          {(["A", "B"] as const).map((team) => {
+            const tally = teamPoll.data?.favorite;
+            const active = myFavorite?.team === team;
+            const percent = team === "A" ? (tally?.percentA ?? 0) : (tally?.percentB ?? 0);
+            const count = team === "A" ? (tally?.A ?? 0) : (tally?.B ?? 0);
+            return (
+              <button
+                key={team}
+                type="button"
+                disabled={vote.isPending || Boolean(myFavorite)}
+                aria-pressed={active}
+                onClick={() => vote.mutate({ kind: "favorite", team })}
+                className={`rounded-xl border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-75 ${
+                  active
+                    ? "border-2 border-brand bg-brand-soft"
+                    : "border-line-strong bg-white hover:border-brand"
+                }`}
+              >
+                <span className="flex items-center justify-between gap-2 text-[0.84rem] font-bold text-ink">
+                  <span className="truncate">{teamLabels[team]}</span>
+                  <span className="shrink-0 tabular-nums text-muted">{count} · {percent}%</span>
+                </span>
+                <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#e5ece9]">
+                  <span
+                    className="block h-full rounded-full bg-brand transition-[width] duration-500"
+                    style={{ width: `${percent}%` }}
+                  />
+                </span>
+                {(tally?.voters?.[team]?.length ?? 0) > 0 && (
+                  <span className="mt-2 flex flex-wrap gap-1">
+                    {tally!.voters![team].slice(0, 6).map((voter, idx) => (
+                      <span
+                        key={`${voter}-${idx}`}
+                        className="rounded-full bg-white px-2 py-0.5 text-[0.68rem] font-semibold text-muted ring-1 ring-line"
+                      >
+                        {voter}
+                      </span>
+                    ))}
+                    {tally!.voters![team].length > 6 && (
+                      <span className="rounded-full bg-white px-2 py-0.5 text-[0.68rem] font-bold text-brand-dark ring-1 ring-line">
+                        +{tally!.voters![team].length - 6} more
+                      </span>
+                    )}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        {teamPoll.isError && <CricketError title="Team votes are taking a short break">The current team vote could not be loaded.</CricketError>}
-        {(['winner', 'favorite'] as const).map((kind) => {
-          const tally = teamPoll.data?.[kind === 'winner' ? 'outcome' : 'favorite'];
-          const mine = teamPoll.data?.myVotes[kind];
-          const locked = kind === 'winner' && Boolean(teamPoll.data?.result);
-          const title = kind === 'winner' ? 'Who will win?' : 'Which team are you backing?';
-          return (
-            <div className="mb-3 last:mb-0" key={kind}>
-              <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-1">
-                <h4 className="text-[0.84rem] font-extrabold text-ink">{title}</h4>
-                {kind === 'winner' && <span className="text-[0.7rem] font-semibold text-muted">Correct call earns 10 points</span>}
-                {kind === 'favorite' && <span className="text-[0.7rem] font-semibold text-muted">Change your support vote any time</span>}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {(['A', 'B'] as const).map((team) => {
-                  const active = mine?.team === team;
-                  const percent = team === 'A' ? tally?.percentA ?? 0 : tally?.percentB ?? 0;
-                  const count = team === 'A' ? tally?.A ?? 0 : tally?.B ?? 0;
-                  return (
-                    <button
-                      key={team}
-                      type="button"
-                      disabled={vote.isPending || locked}
-                      aria-pressed={active}
-                      onClick={() => vote.mutate({ kind, team })}
-                      className="min-h-11 rounded-lg border border-line-strong bg-white px-2.5 py-2 text-left transition-[border-color,background-color,transform] duration-200 hover:-translate-y-px hover:border-brand disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-brand aria-pressed:bg-brand-soft"
-                    >
-                      <span className="flex items-center justify-between gap-1 text-[0.76rem] font-bold text-ink">
-                        <span className="truncate">{teamLabels[team]}</span>
-                        <span className="shrink-0 tabular-nums">{count} · {percent}%</span>
-                      </span>
-                      <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-[#e5ece9]">
-                        <span className="block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${percent}%` }} />
-                      </span>
-                      {active && <span className="mt-1 block text-[0.66rem] font-extrabold text-brand-dark">Your vote</span>}
-                    </button>
-                  );
-                })}
-              </div>
-              {kind === 'winner' && mine && (
-                <p className="mt-1.5 text-[0.72rem] font-semibold text-brand-dark" role="status">
-                  Your result call: {teamLabels[mine.team]} · {mine.points === null ? 'waiting for the result' : `${mine.points} points`}
-                </p>
-              )}
-            </div>
-          );
-        })}
-        {vote.error instanceof Error && <CricketError title="Your team vote did not reach the score desk">{vote.error.message}</CricketError>}
       </section>
 
-      <h3 className="mt-5 mb-2 text-[0.92rem] font-extrabold text-gray-900">Leaderboard</h3>
-      {board.isLoading ? (
-        <div className="flex flex-col gap-1.5" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <span key={i} className="h-8 animate-pulse rounded bg-[#eff4f2]" />
-          ))}
-        </div>
-      ) : board.isError ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <CricketError title="The leaderboard is taking a short break">The standings could not load just now.</CricketError>
-          <button type="button" className="font-bold text-brand" onClick={() => void board.refetch()}>
-            Try again
-          </button>
-        </div>
-      ) : rows.length === 0 ? (
-        <EmptyState compact title="No picks yet" description="Be the first fan to lock a pick for the next over." />
-      ) : (
-        <table className="w-full text-[0.84rem]">
-          <caption className="sr-only">Fan leaderboard for this match</caption>
-          <thead>
-            <tr className="text-left text-[0.74rem] text-muted">
-              <th scope="col" className="w-10 py-1 font-semibold">#</th>
-              <th scope="col" className="py-1 font-semibold">Fan</th>
-              <th scope="col" className="w-16 py-1 text-right font-semibold">Points</th>
-              <th scope="col" className="hidden w-20 py-1 text-right font-semibold sm:table-cell">Exact</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.slice(0, 10).map((row) => (
-              <tr key={row.userId} className="border-t border-[#f0f3f1]">
-                <td className="py-1.5 tabular-nums text-muted">{row.rank}</td>
-                <td className="py-1.5 font-semibold text-ink">
-                  {row.name}
-                  {row.userId === user.id && <span className="ml-1 text-[0.72rem] text-brand">(you)</span>}
-                </td>
-                <td className="py-1.5 text-right font-extrabold tabular-nums text-brand-dark">{row.points}</td>
-                <td className="hidden py-1.5 text-right tabular-nums text-muted sm:table-cell">{row.exact}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+      {/* =====================================
+          LEADERBOARD
+      ===================================== */}
+
+      <section className="w-full">
+        {board.isLoading ? (
+          <div role="status" aria-label="Loading the leaderboard">
+            <LeaderboardSkeleton />
+            <span className="sr-only">Loading the leaderboard...</span>
+          </div>
+        ) : board.isError ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <CricketError title="The leaderboard is taking a short break">
+              The standings could not load just now.
+            </CricketError>
+
+            <button
+              type="button"
+              className="font-bold text-brand"
+              onClick={() => void board.refetch()}
+            >
+              Try again
+            </button>
+          </div>
+        ) : scoredRows.length === 0 ? (
+          <EmptyState
+            compact
+            title="No winners on the board yet"
+            description="Lock a correct prediction to claim your spot on the leaderboard."
+          />
+        ) : (
+          <LeaderboardCard
+            title="Match Leaderboard"
+            fromDate={new Date()}
+            toDate={new Date()}
+            currentUserId={user.id}
+            podiumRankings={scoredRows.slice(0, 3).map((row, idx) => ({
+              userId: row.userId,
+              userName: row.name,
+              rank: idx + 1,
+              value: row.points,
+            }))}
+            rankings={scoredRows.map((row, idx) => ({
+              userId: row.userId,
+              rank: idx + 1,
+              userName: row.name,
+              value: row.points,
+              displayed: true,
+            }))}
+          />
+        )}
+      </section>
+    </div>
   );
 }

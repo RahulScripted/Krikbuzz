@@ -158,6 +158,16 @@ export class SocialService {
           [matchId, cycle, userId],
         )
       : { rows: [] as { kind: TeamVoteKind; team: TeamSide; points: number | null }[] };
+    const favoriteVoters = await this.db.query<{ team: TeamSide; name: string }>(
+      `SELECT tv.team, u.name
+       FROM team_votes tv JOIN users u ON u.id = tv.user_id
+       WHERE tv.match_id = $1 AND tv.cycle = $2 AND tv.kind = 'favorite'
+       ORDER BY tv.updated_at DESC
+       LIMIT 30`,
+      [matchId, cycle],
+    );
+    const voters: Record<TeamSide, string[]> = { A: [], B: [] };
+    for (const row of favoriteVoters.rows) voters[row.team].push(row.name);
     const result = this.matches.detail(matchId).result;
     const tally = (kind: TeamVoteKind) => {
       const a = counts.rows.find((row) => row.kind === kind && row.team === 'A')?.votes ?? 0;
@@ -169,7 +179,7 @@ export class SocialService {
       cycle,
       result: result ? { winner: result.winner === this.matches.detail(matchId).teamA ? 'A' : result.winner ? 'B' : null } : null,
       outcome: tally('winner'),
-      favorite: tally('favorite'),
+      favorite: { ...tally('favorite'), voters },
       myVotes: Object.fromEntries(mine.rows.map((row) => [row.kind, { team: row.team, points: row.points }])) as Partial<Record<TeamVoteKind, { team: TeamSide; points: number | null }>>,
       winnerPoints: points.rows[0]?.points ?? 0,
     };
@@ -180,20 +190,25 @@ export class SocialService {
     if (kind === 'winner' && this.matches.detail(matchId).result) {
       throw conflict('match_finished', 'Winner picks are locked because the match has finished.');
     }
-    await this.db.query(
+    const res = await this.db.query(
       `INSERT INTO team_votes (match_id, cycle, user_id, kind, team)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (match_id, cycle, user_id, kind) DO UPDATE
-       SET team = EXCLUDED.team, points = NULL, updated_at = now()`,
+       ON CONFLICT (match_id, cycle, user_id, kind) DO NOTHING`,
       [matchId, cycle, userId, kind, team],
     );
+    if (res.rowCount === 0) {
+      throw conflict('already_voted', 'Your vote is already locked for this match.');
+    }
     return this.teamVotes(matchId, userId);
   }
 
   // ---------------------------------------------------------------------- chat
 
   async chat(matchId: string, user: { id: string; name: string }, rawText: string) {
-    const text = rawText.trim();
+    const text = rawText.replace(/<[^>]*>/g, '').trim();
+    if (!text) {
+      throw new HttpError(400, 'empty_message', 'Type a message first.');
+    }
     const rate = await this.db.query<{ message_count: number; retry_after_seconds: number }>(
       `INSERT INTO chat_rate_limits (user_id, window_started, message_count)
        VALUES ($1, clock_timestamp(), 1)
@@ -286,6 +301,25 @@ export class SocialService {
   }
 
   // ------------------------------------------------------------------- ask AI
+
+  /** Answers website questions for the floating assistant. No match data is invented. */
+  async siteAsk(question: string, matchId?: string): Promise<{ answer: string; source: string }> {
+    return this.ai.siteAnswer(question, matchId ? this.matchFacts(matchId) : null);
+  }
+
+  /** A short, true snapshot of the live match for the assistant. */
+  private matchFacts(matchId: string): string | null {
+    try {
+      const detail = this.matches.detail(matchId);
+      const score = detail.score;
+      const result = detail.result?.text;
+      return result
+        ? `${detail.teamA} vs ${detail.teamB}. Result: ${result}.`
+        : `${detail.teamA} vs ${detail.teamB}. ${score.battingTeam} are ${score.runs}/${score.wickets} after ${score.overs} overs${score.target ? `, chasing ${score.target}` : ''}.`;
+    } catch {
+      return null;
+    }
+  }
 
   async ask(matchId: string, question: string): Promise<{ answer: string; intent: string }> {
     const grounded = this.askGrounded(matchId, question);

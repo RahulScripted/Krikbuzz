@@ -3,7 +3,7 @@ import { defineConfig } from '@playwright/test';
 const apiUrl = process.env.API_URL ?? 'http://127.0.0.1:8080';
 
 export default defineConfig({
-  testDir: './test',
+  testDir: './',
   fullyParallel: false,
   timeout: 20_000,
   expect: { timeout: 5_000 },
@@ -18,7 +18,7 @@ export default defineConfig({
     { name: 'uat', testMatch: '**/uat/**/*.spec.ts', use: { baseURL: 'http://127.0.0.1:5174' } },
   ],
   webServer: {
-    command: 'npm --prefix client run dev -- --host 127.0.0.1 --port 5174 --strictPort --bypass-lock',
+    command: 'npm --prefix ../client run dev -- --host 127.0.0.1 --port 5174 --strictPort --bypass-lock',
     url: 'http://127.0.0.1:5174',
     reuseExistingServer: true,
     timeout: 60_000,

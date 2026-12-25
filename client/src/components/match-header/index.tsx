@@ -25,18 +25,14 @@ export function MatchHeader({ view, connection, paused }: Props) {
         </h1>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[0.8rem] text-muted">
           <span>Krikbuzz Live Championship 2026</span>
-          <span className="opacity-50" aria-hidden="true">
-            |
-          </span>
-          <span className="font-bold text-gray-700">Match {detail.cycle}</span>
         </p>
         <p className="text-[0.8rem] text-muted">Format: {detail.oversPerInnings} overs</p>
       </div>
 
       <SlideTabs
-        ariaLabel="Info, Live, Scorecard, Squads, Overs, Graphs, Predictions, Chat, Ask AI"
+        ariaLabel="Info, Live, Scorecard, Squads, Overs, Graphs, Predictions, Chat"
         variant="plain"
-        className="mt-2 flex flex-wrap items-center gap-1 border-b border-line pb-1"
+        className="mt-2 w-full flex-nowrap items-center gap-1 overflow-x-auto border-b border-line pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         value={activeTab}
         onChange={(id) => dispatch(setTab(id as MatchTab))}
         tabs={MATCH_TABS.map(({ id, label, icon: Icon }) => ({

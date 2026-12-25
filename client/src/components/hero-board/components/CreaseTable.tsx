@@ -1,5 +1,6 @@
 import type { InningsCard } from '@/lib/scorecard';
 import type { Derived } from '@/lib/match';
+import { useAppSelector } from '@/store/hooks';
 import { BallMark } from '@/utilities/BallMark';
 import { BatIcon, PlayerAvatar } from '@/utilities/PlayerAvatar';
 import { PlayerName } from '@/ui/player-profile';
@@ -20,6 +21,27 @@ export function CreaseTable({ derived, currentCard }: Props) {
   const bowlingTeam = derived.names[derived.state.current.battingTeam === 'A' ? 'B' : 'A'];
   const ballsThisOver = derived.thisOver.balls;
   const emptySlots = Math.max(0, 6 - ballsThisOver.length);
+
+  // Keep the card in step with the over shown in the commentary:
+  // a fresh innings shows the opener, an announced over shows its bowler,
+  // a live over shows its bowler, and a just-finished over keeps its bowler.
+  const overIntro = useAppSelector((s) => s.match.overIntro);
+  const expectedOver = Math.floor(derived.state.current.legalBalls / 6) + 1;
+  const introMatches = Boolean(overIntro && overIntro.cycle === derived.state.cycle &&
+    overIntro.innings === derived.state.current.innings && overIntro.over === expectedOver);
+  const freshInnings = derived.state.current.legalBalls === 0 && !derived.state.done;
+  const legalThisOver = ballsThisOver.filter((b) => b.isLegal).length;
+  const overInProgress = ballsThisOver.length > 0 && legalThisOver < 6;
+  const bowlerName = freshInnings
+    ? overIntro?.bowler.name ?? derived.bowler?.name ?? null
+    : introMatches
+      ? overIntro!.bowler.name
+      : overInProgress
+        ? ballsThisOver[0].bowler.name
+        : ballsThisOver.at(-1)?.bowler.name ?? derived.bowler?.name ?? null;
+  const bowlingLine = bowlerName
+    ? currentCard?.bowling.find((line) => line.name === bowlerName) ?? null
+    : null;
 
   return (
     <div className="flex flex-col rounded-[10px] border border-line bg-white px-4 py-3.5 shadow-card">
@@ -52,17 +74,17 @@ export function CreaseTable({ derived, currentCard }: Props) {
         </ul>
       </div>
 
-      {derived.bowler && (
+      {bowlerName && (
         <div className="border-t border-line pt-2.5">
           <p className={label}>Bowling</p>
           <div className="flex items-center gap-2.5 py-1.5">
-            <PlayerAvatar name={derived.bowler.name} />
-            <PlayerName name={derived.bowler.name} team={bowlingTeam} className="min-w-0 flex-1 truncate text-[0.9rem]" />
+            <PlayerAvatar name={bowlerName} />
+            <PlayerName name={bowlerName} team={bowlingTeam} className="min-w-0 flex-1 truncate text-[0.9rem]" />
             <span className={figure}>
-              {derived.bowler.line?.wickets ?? 0}/{derived.bowler.line?.runs ?? 0}
+              {bowlingLine?.wickets ?? 0}/{bowlingLine?.runs ?? 0}
             </span>
             <span className="w-8 text-right text-[0.82rem] tabular-nums text-muted">
-              ({derived.bowler.line?.overs ?? '0.0'})
+              ({bowlingLine?.overs ?? '0.0'})
             </span>
           </div>
         </div>

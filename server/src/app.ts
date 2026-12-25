@@ -1,13 +1,71 @@
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import express from 'express';
 import type { Config } from './config.js';
 import type { Db } from './db/pool.js';
 import { optionalAuth } from './auth/middleware.js';
 import { errorHandler, notFoundHandler } from './lib/http.js';
+import { assistantRoutes } from './routes/assistant.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import type { MatchService } from './match/service.js';
 import type { Simulator } from './match/simulator.js';
 import type { SocialService } from './social/service.js';
+
+const LATENCY_WINDOW = 500;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 240;
+
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+  return Number(sorted[idx].toFixed(2));
+}
+
+function compressionMiddleware(): express.RequestHandler {
+  return (req, res, next) => {
+    const accept = String(req.headers['accept-encoding'] ?? '');
+    const useBr = /\bbr\b/i.test(accept);
+    const useGzip = !useBr && /\bgzip\b/i.test(accept);
+    if (!useBr && !useGzip) return next();
+
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => {
+      const payload = Buffer.from(JSON.stringify(body), 'utf8');
+      if (payload.length < 1024 || res.headersSent) {
+        return origJson(body);
+      }
+      const encoded = useBr ? zlib.brotliCompressSync(payload) : zlib.gzipSync(payload);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Encoding', useBr ? 'br' : 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      return res.send(encoded);
+    }) as typeof res.json;
+    next();
+  };
+}
+
+function apiRateLimiter(): express.RequestHandler {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req, res, next) => {
+    if (req.path === '/api/health' || req.path === '/api/metrics') return next();
+    const now = Date.now();
+    const ip = req.ip || 'unknown';
+    const entry = hits.get(ip);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+      return next();
+    }
+    entry.count += 1;
+    if (entry.count > RATE_MAX_REQUESTS) {
+      const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfter));
+      res.status(429).json({ error: 'rate_limited', message: 'Too many requests. Please slow down.' });
+      return;
+    }
+    next();
+  };
+}
 
 function corsMiddleware(rawOrigin?: string): express.RequestHandler {
   if (!rawOrigin) return (_req, _res, next) => next();
@@ -64,18 +122,61 @@ export interface AppDeps {
 
 export function createApp({ config, db, matches, simulators, social }: AppDeps) {
   const app = express();
+  const latencies: number[] = [];
+  let totalRequests = 0;
+  let errorCount = 0;
+  const startedAt = Date.now();
+
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind a proxy; needed for real client IPs
+  app.use((req, res, next) => {
+    const correlationId = String(req.header('x-request-id') || crypto.randomUUID());
+    res.setHeader('X-Request-Id', correlationId);
+    const start = performance.now();
+    res.on('finish', () => {
+      const durationMs = performance.now() - start;
+      totalRequests += 1;
+      if (res.statusCode >= 500) errorCount += 1;
+      latencies.push(durationMs);
+      if (latencies.length > LATENCY_WINDOW) latencies.shift();
+      if (config.APP_ENV !== 'test') {
+        console.log(JSON.stringify({
+          ts: new Date().toISOString(),
+          level: res.statusCode >= 500 ? 'error' : 'info',
+          correlationId,
+          method: req.method,
+          path: req.originalUrl || req.url,
+          status: res.statusCode,
+          durationMs: Number(durationMs.toFixed(2)),
+        }));
+      }
+    });
+    next();
+  });
   app.use(securityHeaders(config.APP_ENV === 'prod'));
+  app.use(compressionMiddleware());
   app.use(express.json({ limit: '16kb' }));
   app.use(corsMiddleware(config.CORS_ORIGIN));
+  app.use(apiRateLimiter());
   app.use(optionalAuth(config.JWT_SECRET));
 
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  app.get('/api/metrics', (_req, res) => {
+    const sorted = [...latencies].sort((a, b) => a - b);
+    res.json({
+      uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+      totalRequests,
+      errorCount,
+      p50Ms: percentile(sorted, 50),
+      p95Ms: percentile(sorted, 95),
+      p99Ms: percentile(sorted, 99),
+    });
+  });
   app.use('/api/auth', authNoStore(), authRoutes(db, config.JWT_SECRET));
   app.use('/api/matches', matchRoutes(matches, simulators, social));
+  app.use('/api/assistant', assistantRoutes(social));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

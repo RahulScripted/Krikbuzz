@@ -26,6 +26,9 @@ export function createPool(config: Config): Db {
 /** Runs fn inside a transaction on one client. */
 export async function withTransaction<T>(db: Db, fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect();
+  // A dropped database socket must not take the whole server down with it.
+  const onError = (err: Error) => console.error('[db] client error:', err.message);
+  client.on('error', onError);
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -35,6 +38,7 @@ export async function withTransaction<T>(db: Db, fn: (client: pg.PoolClient) => 
     await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
+    client.off('error', onError);
     client.release();
   }
 }

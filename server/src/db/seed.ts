@@ -5,8 +5,8 @@ import type { Db } from './pool.js';
 // Fictional teams and players for the always-live demo match.
 export const DEMO_MATCH = {
   id: 'demo',
-  teamA: 'Bengaluru Blasters',
-  teamB: 'Kolkata Comets',
+  teamA: 'Royal Challengers Bengaluru',
+  teamB: 'Kolkata Knight Riders',
   squadA: [
     'Arjun Rao', 'Vikram Shetty', 'Karan Malhotra', 'Siddharth Iyer', 'Rohan Desai', 'Aditya Kulkarni',
     'Nikhil Hegde', 'Pranav Menon', 'Harsh Gowda', 'Varun Nair', 'Manish Reddy',
@@ -41,7 +41,7 @@ const DEMO_BATTING_HANDS: Record<string, 'right' | 'left'> = {
 export async function seed(db: Db, config: Config): Promise<void> {
   await db.query(
     `INSERT INTO matches (id, team_a, team_b, overs_per_innings) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (id) DO NOTHING`,
+     ON CONFLICT (id) DO UPDATE SET team_a = EXCLUDED.team_a, team_b = EXCLUDED.team_b`,
     [DEMO_MATCH.id, DEMO_MATCH.teamA, DEMO_MATCH.teamB, config.SIM_OVERS],
   );
   const squads: [string, string[]][] = [['A', DEMO_MATCH.squadA], ['B', DEMO_MATCH.squadB]];

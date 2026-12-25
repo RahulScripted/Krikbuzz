@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
 import { useLoginMutation, useSignupMutation } from '@/hooks/useQueries';
+import { CaptchaCanvas, generateCaptchaCode } from '@/ui/captcha';
 import { CricketError } from '@/ui/cricket-error';
 
 type Mode = 'login' | 'signup';
-type FieldErrors = { name?: string; email?: string; password?: string };
+type FieldErrors = { name?: string; email?: string; password?: string; captcha?: string };
 
 const label = 'flex flex-col gap-1.5 text-[0.82rem] font-semibold';
 const input =
@@ -24,11 +25,29 @@ export function LoginPage() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [fields, setFields] = useState({ name: '', email: '', password: '' });
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [captcha, setCaptcha] = useState(() => generateCaptchaCode());
+  const [captchaAnswer, setCaptchaAnswer] = useState('');
 
   const signup = mode === 'signup';
   const active = signup ? signupMutation : loginMutation;
   const busy = active.isPending;
   const failure = active.error instanceof Error ? active.error.message : null;
+
+  const resetForm = () => {
+    setErrors({});
+    setFields({ name: '', email: '', password: '' });
+    setPasswordVisible(false);
+    setCaptcha(generateCaptchaCode());
+    setCaptchaAnswer('');
+  };
+
+  useEffect(() => {
+    const requested: Mode = params.get('mode') === 'signup' ? 'signup' : 'login';
+    setMode(requested);
+    resetForm();
+    loginMutation.reset();
+    signupMutation.reset();
+  }, [params]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -40,7 +59,7 @@ export function LoginPage() {
         email: fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())
           ? 'Enter a valid email address.'
           : undefined,
-        password: fields.password && fields.password.length < 8
+        password: signup && fields.password && fields.password.length < 8
           ? 'The password needs at least 8 characters.'
           : undefined,
       }));
@@ -50,7 +69,7 @@ export function LoginPage() {
 
   const switchMode = (next: Mode) => {
     setMode(next);
-    setErrors({});
+    resetForm();
     loginMutation.reset();
     signupMutation.reset();
   };
@@ -66,16 +85,26 @@ export function LoginPage() {
       next.name = 'Use 2–50 letters, numbers, spaces, apostrophes, periods, or hyphens.';
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.';
-    if (password.length < 8) next.password = 'The password needs at least 8 characters.';
+    if (signup && password.length < 8) next.password = 'The password needs at least 8 characters.';
+    if (!signup && !password) next.password = 'Enter your password.';
+    if (captchaAnswer.trim() !== captcha) {
+      next.captcha = 'Enter the exact characters shown in the image.';
+    }
     setErrors(next);
-    if (Object.keys(next).length > 0) return;
+    if (Object.keys(next).length > 0) {
+      if (next.captcha) {
+        setCaptcha(generateCaptchaCode());
+        setCaptchaAnswer('');
+      }
+      return;
+    }
 
     try {
       if (signup) await signupMutation.mutateAsync({ name, email, password });
       else await loginMutation.mutateAsync({ email, password });
       navigate('/');
     } catch {
-      // The message from the server shows under the form.
+      resetForm();
     }
   };
 
@@ -117,7 +146,9 @@ export function LoginPage() {
                     disabled={busy}
                     aria-invalid={Boolean(errors.name)}
                   />
-                  {errors.name && <small className="font-semibold text-danger">{errors.name}</small>}
+                  <span className="relative block min-h-4" aria-live="polite">
+                    {errors.name && <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.name}</small>}
+                  </span>
                 </label>
               )}
 
@@ -134,7 +165,9 @@ export function LoginPage() {
                   disabled={busy}
                   aria-invalid={Boolean(errors.email)}
                 />
-                {errors.email && <small className="font-semibold text-danger">{errors.email}</small>}
+                <span className="relative block min-h-4" aria-live="polite">
+                  {errors.email && <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.email}</small>}
+                </span>
               </label>
 
               <label className={label}>
@@ -162,15 +195,56 @@ export function LoginPage() {
                     {passwordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                   </button>
                 </div>
-                {errors.password ? (
-                  <small className="font-semibold text-danger">{errors.password}</small>
-                ) : (
-                  signup && <small className="font-normal text-muted">At least 8 characters.</small>
-                )}
+                <span className="relative block min-h-4" aria-live="polite">
+                  {errors.password ? (
+                    <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.password}</small>
+                  ) : (
+                    signup && <small className="absolute left-0 top-0 text-[0.75rem] font-normal leading-4 text-muted">At least 8 characters.</small>
+                  )}
+                </span>
               </label>
 
+              <div className="flex flex-col gap-2 rounded-md border border-line-strong bg-[#f7faf9] p-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[0.78rem] font-semibold text-ink">
+                    <ShieldCheck size={15} className="shrink-0 text-brand" aria-hidden="true" />
+                    Security check
+                  </span>
+                  <span className="text-[0.68rem] font-normal text-muted">Case-sensitive</span>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <CaptchaCanvas
+                    code={captcha}
+                    disabled={busy}
+                    onRefresh={() => {
+                      setCaptcha(generateCaptchaCode());
+                      setCaptchaAnswer('');
+                      setErrors((previous) => ({ ...previous, captcha: undefined }));
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={captchaAnswer}
+                    onChange={(e) => {
+                      setCaptchaAnswer(e.target.value);
+                      setErrors((previous) => ({ ...previous, captcha: undefined }));
+                    }}
+                    placeholder="Type the characters above"
+                    aria-label="Captcha answer"
+                    aria-invalid={Boolean(errors.captcha)}
+                    autoComplete="off"
+                    maxLength={8}
+                    disabled={busy}
+                    className="h-11 w-full rounded-md border border-line-strong bg-white px-3 text-[0.9rem] font-semibold tracking-wider text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-[#9aa3a0] focus:border-brand focus:outline-none"
+                  />
+                </div>
+              </div>
+              <span className="relative block min-h-4" aria-live="polite">
+                {errors.captcha && <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.captcha}</small>}
+              </span>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="flex cursor-pointer items-center gap-2 text-[0.82rem] font-normal text-ink">
+                <label className="flex cursor-pointer items-center gap-2 whitespace-nowrap text-[0.82rem] font-normal text-ink">
                   <input
                     type="checkbox"
                     className="size-4 accent-[#009270]"
@@ -180,9 +254,11 @@ export function LoginPage() {
                   />
                   Remember Me
                 </label>
-                <a className={linkBtn} href="mailto:hello@krikbuzz.live?subject=Password%20reset">
-                  Forgotten password
-                </a>
+                {!signup && (
+                  <a className={`${linkBtn} whitespace-nowrap`} href="mailto:hello@krikbuzz.live?subject=Password%20reset">
+                    Forgotten password
+                  </a>
+                )}
               </div>
 
               {failure && (
@@ -201,7 +277,7 @@ export function LoginPage() {
               </button>
             </form>
 
-            <p className="text-center text-[0.82rem] text-muted">
+            <p className="whitespace-nowrap text-center text-[0.82rem] text-muted">
               {signup ? 'Already have an account?' : "Don't have an account?"}{' '}
               <button type="button" className={linkBtn} onClick={() => switchMode(signup ? 'login' : 'signup')}>
                 {signup ? 'Log in here' : 'Create one here'}

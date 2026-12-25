@@ -115,10 +115,9 @@ export function derive({ detail, balls }: MatchView): Derived {
     striker: state.done ? null : name(inn.strikerId),
     nonStriker: state.done ? null : name(inn.nonStrikerId),
     bowler,
-    thisOver: {
-      number: last?.over ?? 1,
-      balls: last ? balls.filter((b) => b.innings === last.innings && b.over === last.over) : [],
-    },
+    thisOver: last && last.innings === inn.innings
+      ? { number: last.over, balls: balls.filter((b) => b.innings === last.innings && b.over === last.over) }
+      : { number: nextPosition(inn).over, balls: [] },
     freeHit: state.done ? false : inn.freeHit,
   };
 }

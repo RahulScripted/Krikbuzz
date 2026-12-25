@@ -31,7 +31,7 @@ export function OverStrip({ total, overs, innings, selected, onPick }: Props) {
     <div className="mt-2 flex items-center gap-2">
       <div
         ref={row}
-        className="flex flex-1 gap-[7px] overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex flex-1 gap-2 overflow-x-auto px-2 py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="group"
         aria-label="All overs"
       >
@@ -51,12 +51,14 @@ export function OverStrip({ total, overs, innings, selected, onPick }: Props) {
                 onPick(number);
                 focus(number);
               }}
-              className={`relative inline-flex size-[34px] shrink-0 items-center justify-center overflow-hidden rounded-full border-[1.5px] text-[0.76rem] font-bold tabular-nums transition-colors ${
-                isSelected
-                  ? 'border-brand bg-brand text-white shadow-[inset_0_0_0_3px_rgba(255,255,255,0.13)]'
-                  : over
-                    ? 'border-[#8ecfba] bg-[radial-gradient(ellipse_at_35%_30%,#ffffff_0%,#f4fbf8_65%,#e5f4ef_100%)] text-ink shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)] hover:border-brand hover:bg-brand-soft'
-                    : 'cursor-default border-dashed border-[#d4d9d4] bg-white text-[#b3bab5]'
+              className={`relative inline-flex size-[34px] shrink-0 items-center justify-center rounded-full text-[0.76rem] font-bold tabular-nums transition-[filter,opacity,box-shadow] ${
+                over
+                  ? `overflow-hidden text-white ${
+                      isSelected
+                        ? 'ring-2 ring-brand ring-offset-2 ring-offset-white shadow-[0_2px_8px_rgba(0,146,112,0.35)]'
+                        : 'opacity-75 hover:opacity-100 hover:brightness-110'
+                    }`
+                  : 'cursor-default border border-dashed border-[#d4d9d4] bg-white text-[#b3bab5]'
               }`}
             >
               {over && (
@@ -64,10 +66,10 @@ export function OverStrip({ total, overs, innings, selected, onPick }: Props) {
                   src={ballImage}
                   alt=""
                   aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 size-full rounded-full object-cover ${isSelected ? 'opacity-35 mix-blend-screen' : 'opacity-65'}`}
+                  className="pointer-events-none absolute inset-0 size-full rounded-full object-cover"
                 />
               )}
-              <span className="relative z-10">{number}</span>
+              <span className={`relative z-10 ${over ? '[text-shadow:0_1px_2px_rgba(0,0,0,0.55)]' : ''}`}>{number}</span>
             </button>
           );
         })}

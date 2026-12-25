@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Clock, FileText, Info, MessageSquare, Sparkles, Trophy, Users } from 'lucide-react';
+import { Activity, BarChart3, Clock, FileText, Info, MessageSquare, Trophy, Users } from 'lucide-react';
 import type { MatchTab } from '@/types/api';
 
 export interface TabItem {
@@ -16,5 +16,4 @@ export const MATCH_TABS: TabItem[] = [
   { id: 'graphs', label: 'Graphs', icon: BarChart3 },
   { id: 'predictions', label: 'Predictions', icon: Trophy },
   { id: 'chat', label: 'Chat', icon: MessageSquare },
-  { id: 'ask', label: 'Ask AI', icon: Sparkles },
 ];

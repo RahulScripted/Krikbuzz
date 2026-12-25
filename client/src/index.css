@@ -32,6 +32,22 @@
   --animate-rise-up: cb-rise-up 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+:root {
+  --background: oklch(99% 0 0);
+  --foreground: #172321;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --muted-foreground: #5f6368;
+  --border: #e5e9e7;
+  --border-strong: #cdd2cd;
+  --ring: #009270;
+  --chart-1: #009270;
+  --chart-2: #f0a64a;
+  --chart-3: #3e9ed5;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -146,7 +162,32 @@ dialog.player-dialog[open]::backdrop {
   animation: cb-backdrop-in 0.24s ease-out both;
 }
 
+.flower-cta-petal {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  background-size: contain;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.flower-cta-shape {
+  animation: flower-cta-spin 28s linear infinite;
+}
+
+.flower-cta:focus-visible .flower-cta-shape {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+@keyframes flower-cta-spin {
+  to { rotate: 360deg; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .flower-cta-shape { animation: none; }
   *,
   *::before,
   *::after {

@@ -16,7 +16,7 @@ export interface MatchSliceState {
   delay: { reason: 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings'; endsAt: string } | null;
   overIntro: OverIntroMessage | null;
   batterIntro: BatterIntroMessage | null;
-  /** The last 200 fan-chat messages, oldest first. */
+  /** The last 500 fan-chat messages, oldest first. */
   chat: ChatMessageView[];
   /** One grounded commentary line per delivery sequence. */
   commentary: Record<number, string>;
@@ -66,11 +66,14 @@ const matchSlice = createSlice({
       state.batterIntro = action.payload;
     },
     loadChat(state, action: PayloadAction<ChatMessageView[]>) {
-      state.chat = action.payload.slice(-200);
+      const merged = new Map<number, ChatMessageView>();
+      for (const m of action.payload) merged.set(m.id, m);
+      for (const m of state.chat) merged.set(m.id, m);
+      state.chat = [...merged.values()].sort((a, b) => a.id - b.id).slice(-500);
     },
     addChat(state, action: PayloadAction<ChatMessageView>) {
       if (state.chat.some((m) => m.id === action.payload.id)) return;
-      state.chat = [...state.chat, action.payload].slice(-200);
+      state.chat = [...state.chat, action.payload].slice(-500);
     },
     loadCommentary(state, action: PayloadAction<{ seq: number; text: string }[]>) {
       for (const item of action.payload) state.commentary[item.seq] = item.text;

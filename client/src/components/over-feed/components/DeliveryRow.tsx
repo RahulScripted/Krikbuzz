@@ -25,7 +25,7 @@ export const DeliveryRow = memo(function DeliveryRow({ ball, commentary }: Props
     .replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
   return (
     <li className="grid grid-cols-[34px_32px_minmax(0,1fr)] items-start gap-x-2 border-b border-[#f1f3f2] px-1 py-2.5 text-[0.85rem] last:border-b-0 sm:grid-cols-[34px_32px_minmax(0,1fr)_auto]">
-      <span className="pt-0.5 text-[0.78rem] font-bold tabular-nums text-muted">{ball.over - 1}.{ball.ballInOver}</span>
+      <span className="pt-0.5 text-[0.78rem] font-bold tabular-nums text-muted">{ball.over}.{ball.ballInOver}</span>
       <BallMark ball={ball} />
       <div className="min-w-0">
         <p className={`mt-0.5 font-normal leading-snug ${wordsTone[m.tone] ?? 'text-ink'}`}>{alignedCommentary ?? m.words}</p>

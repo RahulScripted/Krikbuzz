@@ -72,7 +72,7 @@ export function SlideTabs({ tabs, value, onChange, ariaLabel, className = '', va
           role="tab"
           aria-selected={value === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`relative z-10 inline-flex cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 ${pad} ${
+          className={`relative z-10 inline-flex shrink-0 cursor-pointer select-none items-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition-colors duration-200 ${pad} ${
             value === tab.id
               ? 'bg-transparent text-white'
               : 'bg-transparent text-ink hover:bg-brand-soft hover:text-brand-dark'

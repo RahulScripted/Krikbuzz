@@ -14,12 +14,13 @@ export function useMatchQuery(matchId: string) {
   });
 }
 
-export function useInningsSummaries(matchId: string) {
+export function useInningsSummaries(matchId: string, cycle: number, completedInnings: number) {
   return useQuery({
-    queryKey: ['match', matchId, 'summaries'],
+    queryKey: ['match', matchId, 'summaries', cycle, completedInnings],
     queryFn: () => api.inningsSummaries(matchId),
-    refetchInterval: 5_000,
-    staleTime: 2_000,
+    enabled: completedInnings > 0,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
   });
 }
 

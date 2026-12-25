@@ -1,6 +1,22 @@
 import type { InningsCard } from '@/lib/scorecard';
 import { PlayerName } from '@/ui/player-profile';
-import { TextTooltip } from '@/ui/tooltip';
+import WarmTooltip, { WarmTooltipGroup } from '@/ui/warm-tooltip';
+
+const tipProps = {
+  side: 'top' as const,
+  size: 'sm' as const,
+  showFuse: true,
+  surfaceColor: '#ffffff',
+  inkColor: '#18181b'
+};
+
+function ColTip({ label, text }: { label: string; text: string }) {
+  return (
+    <WarmTooltip content={label} {...tipProps}>
+      <span className="cursor-help">{text}</span>
+    </WarmTooltip>
+  );
+}
 
 interface Props {
   card: InningsCard;
@@ -65,6 +81,7 @@ export function InningsTable({ card, team, opponent, didNotBat, squad, fielders 
     card.overRuns.filter((o) => o.over >= from && o.over <= to).reduce((s, o) => s + o.runs, 0);
 
   return (
+    <WarmTooltipGroup delay={250} warmWindow={300} travel={260} lean={6}>
     <div className="flex flex-col gap-4">
       <div>
         <div className="flex items-center justify-between gap-2 rounded-t-md bg-brand px-3 py-2 text-white">
@@ -81,11 +98,11 @@ export function InningsTable({ card, team, opponent, didNotBat, squad, fielders 
               <th scope="col" className={`${head} hidden text-center sm:table-cell`}>
                 <span className="sr-only">Dismissal</span>
               </th>
-              <th scope="col" className={`${head} text-right`}><abbr title="Runs">R</abbr></th>
-              <th scope="col" className={`${head} text-right`}><abbr title="Balls">B</abbr></th>
-              <th scope="col" className={`${head} text-right`}><abbr title="Fours">4s</abbr></th>
-              <th scope="col" className={`${head} text-right`}><abbr title="Sixes">6s</abbr></th>
-              <th scope="col" className={`${head} text-right`}><abbr title="Strike rate">SR</abbr></th>
+              <th scope="col" className={`${head} text-right`}><ColTip label="Runs" text="R" /></th>
+              <th scope="col" className={`${head} text-right`}><ColTip label="Balls" text="B" /></th>
+              <th scope="col" className={`${head} text-right`}><ColTip label="Fours" text="4s" /></th>
+              <th scope="col" className={`${head} text-right`}><ColTip label="Sixes" text="6s" /></th>
+              <th scope="col" className={`${head} text-right`}><ColTip label="Strike rate" text="SR" /></th>
             </tr>
           </thead>
           <tbody>
@@ -137,10 +154,10 @@ export function InningsTable({ card, team, opponent, didNotBat, squad, fielders 
         <thead>
           <tr>
             <th scope="col" className={`${head} text-left`}>Bowler</th>
-            <th scope="col" className={`${head} text-right`}><TextTooltip label="Overs">O</TextTooltip></th>
-            <th scope="col" className={`${head} text-right`}><TextTooltip label="Runs">R</TextTooltip></th>
-            <th scope="col" className={`${head} text-right`}><TextTooltip label="Wickets">W</TextTooltip></th>
-            <th scope="col" className={`${head} text-right`}><TextTooltip label="Economy">Econ</TextTooltip></th>
+            <th scope="col" className={`${head} text-right`}><ColTip label="Overs" text="O" /></th>
+            <th scope="col" className={`${head} text-right`}><ColTip label="Runs" text="R" /></th>
+            <th scope="col" className={`${head} text-right`}><ColTip label="Wickets" text="W" /></th>
+            <th scope="col" className={`${head} text-right`}><ColTip label="Economy" text="Econ" /></th>
           </tr>
         </thead>
         <tbody>
@@ -213,5 +230,6 @@ export function InningsTable({ card, team, opponent, didNotBat, squad, fielders 
         </tbody>
       </table>
     </div>
+    </WarmTooltipGroup>
   );
 }

@@ -1,10 +1,31 @@
 import { useEffect, useState } from 'react';
+import { Trophy } from 'lucide-react';
+import CometDial from '@/components/comet-dial/CometDial';
 import Counter from '@/components/counter/Counter';
+import ParticleRays from '@/components/particle-rays/ParticleRays';
 import { useAppSelector } from '@/store/hooks';
 import type { Derived, MatchView } from '@/lib/match';
 import { computePlayerOfMatch, projectedScore, requiredRunRate, teamShort } from '@/lib/stats';
 import { CreaseTable } from './components/CreaseTable';
 import { PlayerOfMatch } from './components/PlayerOfMatch';
+
+/** Derives a realistic delivery speed (km/h) from the latest ball's bowler style and seq. */
+function deliverySpeed(ball: MatchView['balls'][number] | undefined): number {
+  if (!ball) return 128;
+  const style = (ball.bowler.bowlingStyle ?? '').toLowerCase();
+  const jitter = ((ball.seq * 37 + ball.over * 13 + ball.ballInOver * 7) % 15);
+  if (style.includes('fast')) return 136 + jitter; // 136–150 km/h
+  if (style.includes('offbreak') || style.includes('orthodox') || style.includes('spin')) return 82 + jitter; // 82–96 km/h
+  if (style.includes('medium')) return 122 + jitter; // 122–136 km/h
+  return 124 + jitter;
+}
+
+/** Green for slower/spin deliveries, amber for medium, red for express pace. */
+function speedAccent(kmh: number): string {
+  const t = Math.min(1, Math.max(0, (kmh - 80) / 70));
+  const hue = Math.round(145 * (1 - t)); // 145 (green) -> 0 (red)
+  return `hsl(${hue} 78% 42%)`;
+}
 
 interface Props {
   view: MatchView;
@@ -31,7 +52,7 @@ export function HeroBoard({ view, derived }: Props) {
   }, [result]);
 
   const delayText = delay
-    ? { drinks: 'Drinks break', injury: 'Injury — physio on the field', tea: 'Tea break', strategic: 'IPL strategic timeout', innings: 'Innings break' }[delay.reason]
+    ? { drinks: 'Drinks break', injury: 'Injury — physio on the field', tea: 'Tea break', strategic: 'strategic timeout', innings: 'Innings break' }[delay.reason]
     : null;
   const inn = state.current;
   const currentCard = cards.find((c) => c.innings === inn.innings);
@@ -46,6 +67,9 @@ export function HeroBoard({ view, derived }: Props) {
   const potm = result ? computePlayerOfMatch(cards, names) : null;
 
   const progress = inn.target ? Math.min(100, Math.max(0, (inn.runs / inn.target) * 100)) : 0;
+  const lastBall = view.balls.at(-1);
+  const ballSpeed = deliverySpeed(lastBall);
+  const dialAccent = speedAccent(ballSpeed);
   // Chase colour: red when the current rate trails the required rate, green when it is ahead.
   const crrTone =
     rrr === null || result || Math.abs(crr - rrr) < 0.005
@@ -80,38 +104,63 @@ export function HeroBoard({ view, derived }: Props) {
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1">
-            <span className="mb-1.5 text-[1.35rem] font-extrabold leading-none tracking-[0.02em] text-ink">
-              {teamShort(names[inn.battingTeam])}
-            </span>
-            <span className="sr-only">
-              {names[inn.battingTeam]} {inn.runs} for {inn.wickets} in {overs} overs
-            </span>
-            <span className="inline-flex items-baseline leading-none tabular-nums" aria-hidden="true">
-              <Counter
-                value={inn.runs}
-                fontSize="clamp(2.4rem, 7vw, 3.4rem)"
-                fontWeight={900}
-                duration={0.6}
-                bounce={0.15}
-                stagger={0.03}
-                className="tracking-[-0.04em] text-ink"
-              />
-              <Counter
-                value={inn.wickets}
-                prefix="/"
-                fontSize="clamp(1.6rem, 4.5vw, 2.3rem)"
-                fontWeight={900}
-                duration={0.6}
-                bounce={0.15}
-                className="tracking-[-0.04em]"
-                textColor="#9aa1a9"
-              />
-            </span>
-            <span className="mb-1 flex items-baseline gap-1 text-[0.85rem] font-medium tabular-nums text-muted">
-              <Counter value={Number(overs)} decimals={1} fontSize="inherit" duration={0.5} />
-              <span>ov</span>
-            </span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+              <span className="mb-1.5 text-[1.35rem] font-extrabold leading-none tracking-[0.02em] text-ink">
+                {teamShort(names[inn.battingTeam])}
+              </span>
+              <span className="sr-only">
+                {names[inn.battingTeam]} {inn.runs} for {inn.wickets} in {overs} overs
+              </span>
+              <span className="inline-flex items-baseline leading-none tabular-nums" aria-hidden="true">
+                <Counter
+                  value={inn.runs}
+                  fontSize="clamp(2.4rem, 7vw, 3.4rem)"
+                  fontWeight={900}
+                  duration={0.6}
+                  bounce={0.15}
+                  stagger={0.03}
+                  className="tracking-[-0.04em] text-ink"
+                />
+                <Counter
+                  value={inn.wickets}
+                  prefix="/"
+                  fontSize="clamp(1.6rem, 4.5vw, 2.3rem)"
+                  fontWeight={900}
+                  duration={0.6}
+                  bounce={0.15}
+                  className="tracking-[-0.04em]"
+                  textColor="#9aa1a9"
+                />
+              </span>
+              <span className="mb-1 flex items-baseline gap-1 text-[0.85rem] font-medium tabular-nums text-muted">
+                <Counter value={Number(overs)} decimals={1} fontSize="inherit" duration={0.5} />
+                <span>ov</span>
+              </span>
+            </div>
+
+            {lastBall && !result && (
+              <div className="flex flex-col items-center">
+                <CometDial
+                  value={ballSpeed}
+                  min={75}
+                  max={155}
+                  step={1}
+                  unit="km/h"
+                  label={`Bowling speed ${ballSpeed} km/h`}
+                  accent={dialAccent}
+                  ink="#1f2937"
+                  size={96}
+                  sweep={260}
+                  thickness={6}
+                  speed={35}
+                  disabled
+                />
+                <span className="-mt-1 text-[0.62rem] font-bold uppercase tracking-[0.06em] text-muted">
+                  Ball speed
+                </span>
+              </div>
+            )}
           </div>
 
           {/* The space below never moves, whether or not the chase bar shows. */}
@@ -192,7 +241,45 @@ export function HeroBoard({ view, derived }: Props) {
         {!result && <CreaseTable derived={derived} currentCard={currentCard} />}
       </div>
 
-      {potm && showPotm && <PlayerOfMatch potm={potm} />}
+      {result && (
+        <article
+          className="relative overflow-hidden rounded-2xl border border-brand/30 bg-[#071a15] px-5 py-7 text-center text-white shadow-[0_20px_50px_rgba(7,26,21,0.35)] sm:px-8 sm:py-9"
+          aria-label="Match winner celebration"
+        >
+          <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+            <ParticleRays
+              color="#009270"
+              particleColor="#ffcc00"
+              spread={1.15}
+              particleCount={6500}
+              sparkle={0.9}
+              rippleStrength={0.9}
+              intro
+            />
+          </div>
+          <div className="relative z-10 flex flex-col items-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[0.7rem] font-extrabold uppercase tracking-[0.1em] text-[#7fe0c0] backdrop-blur-sm">
+              <Trophy size={13} aria-hidden="true" /> Match Winner
+            </span>
+            <div className="mt-4 grid size-20 place-items-center rounded-full border-2 border-[#ffcc00] bg-gradient-to-br from-[#009270] to-[#0b3d30] text-2xl font-black tracking-tight text-white shadow-[0_0_32px_rgba(255,204,0,0.35)]">
+              {state.result?.winner ? teamShort(names[state.result.winner]) : 'TIE'}
+            </div>
+            <h2 className="mt-4 text-xl font-black tracking-tight text-white sm:text-2xl">
+              {state.result?.winner ? names[state.result.winner] : 'Match Tied'}
+            </h2>
+            <p className="mt-1.5 text-sm font-semibold text-[#d1fae5] sm:text-base">{result}</p>
+            {potm && (
+              <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs backdrop-blur-sm sm:text-sm">
+                <span className="font-extrabold uppercase tracking-[0.06em] text-[#ffcc00]">MVP</span>
+                <span className="font-extrabold text-white">{potm.name}</span>
+                <span className="text-white/75">({potm.summary})</span>
+              </div>
+            )}
+          </div>
+        </article>
+      )}
+
+      {potm && showPotm && !result && <PlayerOfMatch potm={potm} />}
     </section>
   );
 }

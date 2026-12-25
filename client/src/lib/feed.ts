@@ -75,10 +75,16 @@ export class LiveFeed {
   }
 
   private receive(
-    msg: { type: string; lastSeq?: number; paused?: boolean; reason?: DelayReason; endsAt?: string; seq?: number; text?: string } | Ball,
+    msg: {
+      type: string; lastSeq?: number; paused?: boolean; reason?: DelayReason; endsAt?: string; seq?: number; text?: string;
+      delay?: { reason: DelayReason; endsAt: string } | null;
+    } | Ball,
   ): void {
     if (msg.type === 'welcome' || msg.type === 'status') {
       this.o.onPaused(!!(msg as { paused?: boolean }).paused);
+      // A fan who joins mid-break still learns about it.
+      const welcomeDelay = (msg as { delay?: { reason: DelayReason; endsAt: string } | null }).delay;
+      if (welcomeDelay) this.o.onDelay(welcomeDelay);
     }
     if (msg.type === 'chat') {
       this.o.onChat?.(msg as ChatMessageView);
