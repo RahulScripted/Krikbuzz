@@ -1,15 +1,32 @@
 import { Router } from 'express';
-import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import type { Db } from '../db/pool.js';
 import { requireAuth } from '../auth/middleware.js';
+import { limitAuthAttempts } from '../auth/rateLimit.js';
+import { issueResetOtp, peekResetTokenUserId, verifyResetOtp, verifyResetToken } from '../auth/resetTokens.js';
 import { checkPassword, hashPassword, signToken, type AuthUser } from '../auth/tokens.js';
 import { decryptAuthPayload, encryptAuthPayload, isEncryptedBody } from '../auth/crypto.js';
 import { conflict, HttpError, parseBody } from '../lib/http.js';
+import {
+  sendEmailUpdatedEmail,
+  sendLoginAlertEmail,
+  sendPasswordChangedEmail,
+  sendPasswordResetOtpEmail,
+  sendWelcomeEmail,
+} from '../lib/mailer.js';
+
+const strongPassword = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .max(200)
+  .regex(/[A-Z]/, 'Password must include at least one uppercase letter (A-Z)')
+  .regex(/[a-z]/, 'Password must include at least one lowercase letter (a-z)')
+  .regex(/\d/, 'Password must include at least one number (0-9)')
+  .regex(/[^A-Za-z0-9]/, 'Password must include at least one special character');
 
 const signupSchema = z.object({
   email: z.email().max(200).transform((e) => e.toLowerCase().trim()),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(200),
+  password: strongPassword,
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(50)
     .regex(/^[\p{L}\p{M}\p{N} .'-]+$/u, 'Name may contain letters, numbers, spaces, apostrophes, periods, and hyphens'),
 });
@@ -23,36 +40,29 @@ const profileSchema = z.object({
   email: z.email().max(200).transform((e) => e.toLowerCase().trim()),
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(50)
     .regex(/^[\p{L}\p{M}\p{N} .'-]+$/u, 'Name may contain letters, numbers, spaces, apostrophes, periods, and hyphens'),
+  currentPassword: z.string().max(200).optional(),
 });
 
 const passwordSchema = z.object({
   currentPassword: z.string().min(1, 'Enter your current password').max(200),
-  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(200),
+  newPassword: strongPassword,
 });
 
-const authAttempts = new Map<string, { count: number; resetAt: number }>();
-const AUTH_WINDOW_MS = 15 * 60 * 1000;
-const AUTH_MAX_ATTEMPTS = 20;
+const forgotPasswordSchema = z.object({
+  email: z.email().max(200).transform((e) => e.toLowerCase().trim()),
+});
 
-function limitAuthAttempts(req: Request, res: Response, next: NextFunction) {
-  const now = Date.now();
-  if (authAttempts.size > 10_000) {
-    for (const [key, value] of authAttempts) if (value.resetAt <= now) authAttempts.delete(key);
-  }
-  const key = `${req.ip ?? 'unknown'}:${req.path}`;
-  let bucket = authAttempts.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    bucket = { count: 0, resetAt: now + AUTH_WINDOW_MS };
-    authAttempts.set(key, bucket);
-  }
-  bucket.count += 1;
-  if (bucket.count > AUTH_MAX_ATTEMPTS) {
-    res.setHeader('Retry-After', String(Math.ceil((bucket.resetAt - now) / 1000)));
-    res.status(429).json({ error: { code: 'too_many_attempts', message: 'Too many attempts. Try again later.' } });
-    return;
-  }
-  next();
-}
+const resetPasswordSchema = z.union([
+  z.object({
+    email: z.email().max(200).transform((e) => e.toLowerCase().trim()),
+    otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP code'),
+    newPassword: strongPassword,
+  }),
+  z.object({
+    token: z.string().min(10),
+    newPassword: strongPassword,
+  }),
+]);
 
 type UserRow = {
   id: string;
@@ -93,6 +103,7 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
         [body.email, hash, body.name],
       );
       const user = publicUser(rows[0]);
+      void sendWelcomeEmail(user.email, user.name);
       const responseBody = { token: signToken(user, jwtSecret), user };
       res.status(201).json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
     } catch (err) {
@@ -124,6 +135,7 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
       );
     }
     const user = publicUser(row);
+    void sendLoginAlertEmail(user.email, user.name);
     const responseBody = { token: signToken(user, jwtSecret), user };
     res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
   });
@@ -152,18 +164,38 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
     res.json({ ok: true });
   });
 
-  /** Change the fan's display name and email. Returns a fresh token for the new claims. */
+  /** Change the fan's display name and email (requires current password when changing email). */
   r.patch('/profile', requireAuth, limitAuthAttempts, async (req, res) => {
-    const body = parseBody(profileSchema, req.body);
+    const encrypted = isEncryptedBody(req.body);
+    const raw = encrypted ? decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY) : req.body;
+    const body = parseBody(profileSchema, raw);
+    const current = await db.query<UserRow>(
+      'SELECT id, email, name, role, password_hash FROM users WHERE id = $1',
+      [req.user!.id],
+    );
+    const existing = current.rows[0];
+    if (!existing) throw new HttpError(401, 'session_expired', 'Your sign-in has expired. Log in again to continue.');
+
+    const emailChanged = existing.email.toLowerCase() !== body.email.toLowerCase();
+    if (emailChanged) {
+      if (!body.currentPassword || !(await checkPassword(body.currentPassword, existing.password_hash))) {
+        throw new HttpError(401, 'wrong_password', 'Enter your current password to change your email address.');
+      }
+    }
+
     try {
       const { rows } = await db.query<UserRow>(
         `UPDATE users SET name = $2, email = $3 WHERE id = $1
          RETURNING id, email, name, role, password_hash`,
         [req.user!.id, body.name, body.email],
       );
-      if (!rows[0]) throw new HttpError(404, 'not_found', 'This account was not found.');
+      if (!rows[0]) throw new HttpError(401, 'session_expired', 'Your sign-in has expired. Log in again to continue.');
       const user = publicUser(rows[0]);
-      res.json({ token: signToken(user, jwtSecret), user });
+      if (emailChanged) {
+        void sendEmailUpdatedEmail(existing.email, user.email, user.name);
+      }
+      const responseBody = { token: signToken(user, jwtSecret), user };
+      res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
     } catch (err) {
       if ((err as { code?: string }).code === '23505') throw conflict('email_taken', 'An account with this email already exists');
       throw err;
@@ -172,17 +204,75 @@ export function authRoutes(db: Db, jwtSecret: string): Router {
 
   /** Change the fan's password after checking the current one. */
   r.patch('/password', requireAuth, limitAuthAttempts, async (req, res) => {
-    const body = parseBody(passwordSchema, req.body);
-    const { rows } = await db.query<{ password_hash: string }>(
-      'SELECT password_hash FROM users WHERE id = $1',
+    const encrypted = isEncryptedBody(req.body);
+    const raw = encrypted ? decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY) : req.body;
+    const body = parseBody(passwordSchema, raw);
+    const { rows } = await db.query<{ password_hash: string; email: string; name: string }>(
+      'SELECT password_hash, email, name FROM users WHERE id = $1',
       [req.user!.id],
     );
     if (!rows[0] || !(await checkPassword(body.currentPassword, rows[0].password_hash))) {
-      throw new HttpError(401, 'wrong_password', 'Your current password is wrong.');
+      throw new HttpError(401, 'wrong_password', 'Unable to update password. Please check your details and try again.');
     }
     const hash = await hashPassword(body.newPassword);
     await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user!.id, hash]);
-    res.json({ ok: true });
+    void sendPasswordChangedEmail(rows[0].email, rows[0].name);
+    const responseBody = { ok: true };
+    res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
+  });
+
+  /** Request a 6-digit OTP to reset password (always returns 200 to prevent email enumeration). */
+  r.post('/forgot-password', limitAuthAttempts, async (req, res) => {
+    const encrypted = isEncryptedBody(req.body);
+    const raw = encrypted ? decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY) : req.body;
+    const { email } = parseBody(forgotPasswordSchema, raw);
+    const { rows } = await db.query<UserRow>(
+      'SELECT id, email, name, role, password_hash FROM users WHERE email = $1',
+      [email],
+    );
+    const user = rows[0];
+    if (user) {
+      const otp = issueResetOtp(user.email, jwtSecret);
+      void sendPasswordResetOtpEmail(user.email, user.name, otp);
+    }
+    const responseBody = { ok: true, message: 'If an account exists with that email, a 6-digit OTP has been sent.' };
+    res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
+  });
+
+  /** Complete a password reset using a valid 6-digit OTP (or legacy signed token). */
+  r.post('/reset-password', limitAuthAttempts, async (req, res) => {
+    const encrypted = isEncryptedBody(req.body);
+    const raw = encrypted ? decryptAuthPayload(req.body, process.env.AUTH_PAYLOAD_KEY) : req.body;
+    const parsed = parseBody(resetPasswordSchema, raw);
+    let user: { id: string; email: string; name: string; password_hash: string } | undefined;
+
+    if ('otp' in parsed) {
+      const valid = verifyResetOtp(parsed.email, parsed.otp, jwtSecret);
+      if (!valid) throw new HttpError(400, 'invalid_otp', 'Invalid or expired OTP code.');
+      const { rows } = await db.query<{ id: string; email: string; name: string; password_hash: string }>(
+        'SELECT id, email, name, password_hash FROM users WHERE email = $1',
+        [parsed.email],
+      );
+      user = rows[0];
+      if (!user) throw new HttpError(400, 'invalid_otp', 'Invalid or expired OTP code.');
+    } else {
+      const uid = peekResetTokenUserId(parsed.token);
+      if (!uid) throw new HttpError(400, 'invalid_token', 'Reset link is invalid or expired.');
+      const { rows } = await db.query<{ id: string; email: string; name: string; password_hash: string }>(
+        'SELECT id, email, name, password_hash FROM users WHERE id = $1',
+        [uid],
+      );
+      user = rows[0];
+      if (!user || !verifyResetToken(parsed.token, user.password_hash, jwtSecret)) {
+        throw new HttpError(400, 'invalid_token', 'Reset link is invalid or expired.');
+      }
+    }
+
+    const hash = await hashPassword(parsed.newPassword);
+    await db.query('UPDATE users SET password_hash = $2 WHERE id = $1', [user.id, hash]);
+    void sendPasswordChangedEmail(user.email, user.name);
+    const responseBody = { ok: true, message: 'Password reset successfully. You can now sign in.' };
+    res.json(encrypted ? encryptAuthPayload(responseBody, process.env.AUTH_PAYLOAD_KEY) : responseBody);
   });
 
   return r;

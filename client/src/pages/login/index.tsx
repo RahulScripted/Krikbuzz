@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Eye, EyeOff, Loader2, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Check, Eye, EyeOff, Loader2, ShieldCheck, X } from 'lucide-react';
 import { useLoginMutation, useSignupMutation } from '@/hooks/useQueries';
 import { api } from '@/lib/api';
 import { CaptchaCanvas, generateCaptchaCode } from '@/ui/captcha';
@@ -8,6 +8,9 @@ import { CricketError } from '@/ui/cricket-error';
 
 type Mode = 'login' | 'signup';
 type FieldErrors = { name?: string; email?: string; password?: string; captcha?: string };
+
+const validateStrongPassword = (pw: string) =>
+  pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /\d/.test(pw) && /[^A-Za-z0-9]/.test(pw);
 
 const label = 'flex flex-col gap-1.5 text-[0.82rem] font-semibold';
 const input =
@@ -67,8 +70,8 @@ export function LoginPage() {
         email: fields.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email.trim())
           ? 'Enter a valid email address.'
           : undefined,
-        password: signup && fields.password && fields.password.length < 8
-          ? 'The password needs at least 8 characters.'
+        password: signup && fields.password && !validateStrongPassword(fields.password)
+          ? 'Use 8+ chars with uppercase, lowercase, number, and special character.'
           : undefined,
       }));
     }, 400);
@@ -93,7 +96,7 @@ export function LoginPage() {
       next.name = 'Use 2–50 letters, numbers, spaces, apostrophes, periods, or hyphens.';
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) next.email = 'Enter a valid email address.';
-    if (signup && password.length < 8) next.password = 'The password needs at least 8 characters.';
+    if (signup && !validateStrongPassword(password)) next.password = 'Use 8+ chars with uppercase, lowercase, number, and special character.';
     if (!signup && !password) next.password = 'Enter your password.';
     if (captchaAnswer.trim().toLowerCase() !== captcha.toLowerCase()) {
       next.captcha = 'Enter the characters shown in the image.';
@@ -325,7 +328,14 @@ export function LoginPage() {
               </label>
 
               <label className={label}>
-                Password
+                <span className="flex items-center justify-between gap-2">
+                  <span>Password</span>
+                  {!signup && (
+                    <Link to="/reset-password" className="text-[0.74rem] font-bold text-brand-dark hover:underline">
+                      Forgot password?
+                    </Link>
+                  )}
+                </span>
                 <div className="relative">
                   <input
                     className={`${input} w-full pr-11`}
@@ -351,11 +361,28 @@ export function LoginPage() {
                 </div>
                 <span className="relative block min-h-4" aria-live="polite">
                   {errors.password ? (
-                    <small className="absolute left-0 top-0 text-[0.75rem] font-semibold leading-4 text-danger">{errors.password}</small>
-                  ) : (
-                    signup && <small className="absolute left-0 top-0 text-[0.75rem] font-normal leading-4 text-muted">At least 8 characters.</small>
-                  )}
+                    <small className="block text-[0.75rem] font-semibold leading-4 text-danger">{errors.password}</small>
+                  ) : null}
                 </span>
+                {signup && (
+                  <ul className="mt-1 grid grid-cols-1 gap-1 rounded-lg border border-line bg-[#f7faf8] p-2.5 sm:grid-cols-2">
+                    {[
+                      { label: '8+ characters', ok: fields.password.length >= 8 },
+                      { label: 'Uppercase (A-Z)', ok: /[A-Z]/.test(fields.password) },
+                      { label: 'Lowercase (a-z)', ok: /[a-z]/.test(fields.password) },
+                      { label: 'Number (0-9)', ok: /\d/.test(fields.password) },
+                      { label: 'Special character', ok: /[^A-Za-z0-9]/.test(fields.password) },
+                    ].map((check) => (
+                      <li
+                        key={check.label}
+                        className={`flex items-center gap-1.5 text-[0.72rem] font-semibold ${check.ok ? 'text-brand-dark' : 'text-muted'}`}
+                      >
+                        {check.ok ? <Check size={12} aria-hidden="true" /> : <X size={12} className="text-danger/70" aria-hidden="true" />}
+                        {check.label}
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </label>
 
               <div className="flex flex-col gap-1.5 rounded-md border border-line-strong bg-[#f7faf9] p-2">

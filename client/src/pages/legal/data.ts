@@ -25,6 +25,7 @@ export const LEGAL_DOCS = {
           'Account data: your email address, your display name, and your role (fan or admin). Authentication payloads are encrypted in transit with AES-256-GCM using environment-managed keys.',
           'Fan chat & prediction data: the messages you post in fan chat and the over/winner predictions you lock during the tournament.',
           'Moderation & safety data: if an administrator blocks an account, its chat messages are removed and it is excluded from leaderboards.',
+          'Account & security emails: we send transactional alerts (welcome, sign-in alerts, email changes, password changes, and one-time 15-minute password reset links) through our SMTP email provider.',
           'We do not store payment card data. We do not sell your data.',
         ],
       },
@@ -34,7 +35,8 @@ export const LEGAL_DOCS = {
           'To run your account and keep you signed in.',
           'To show fan chat and to keep it safe. Messages can be checked by automated moderation.',
           'To improve the match centre, for example to fix slow pages.',
-          'To meet legal duties and to stop abuse.',
+          'To send account security alerts and one-time password reset links when requested.',
+          'To meet legal duties, enforce rate limits, and stop abuse.',
         ],
       },
       {
@@ -81,13 +83,14 @@ export const LEGAL_DOCS = {
     title: 'Terms and Conditions',
     intro:
       'These terms are a contract between you and Krikbuzz Live. By using the site, you agree to them.',
-    updated: '23 December 2026',
+    updated: '26 December 2026',
     blocks: [
       {
         heading: '1. Your account',
         body: [
           'Give true details and keep your password private. You are responsible for what happens with your account.',
           'Do not share your account. Do not make more than one account to get around a ban.',
+          'Password reset links expire after 15 minutes and can only be used once. Do not forward them to anyone.',
         ],
       },
       {
@@ -139,7 +142,7 @@ export const LEGAL_DOCS = {
     title: 'Legal',
     intro:
       'Legal notices for Krikbuzz Live: who we are, how to report a problem, and the limits of the service.',
-    updated: '23 December 2026',
+    updated: '26 December 2026',
     blocks: [
       {
         heading: 'Who runs this site',

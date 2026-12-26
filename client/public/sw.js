@@ -21,12 +21,22 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
 
-  // Network-first for match/scorecard APIs with offline cache fallback
+  // Never cache sensitive auth, admin, or WebSocket endpoints
+  if (
+    url.pathname.startsWith('/api/auth') ||
+    url.pathname.startsWith('/api/admin') ||
+    url.pathname.startsWith('/ws')
+  ) {
+    return;
+  }
+
+  // Network-first for public match/scorecard APIs with offline cache fallback
   if (url.pathname.startsWith('/api/matches')) {
     event.respondWith(
       fetch(request)
         .then((res) => {
-          if (res.ok) {
+          const cc = res.headers.get('cache-control') || '';
+          if (res.ok && !cc.includes('no-store') && !cc.includes('private')) {
             const copy = res.clone();
             void caches.open(DATA_CACHE).then((cache) => cache.put(request, copy));
           }
@@ -37,7 +47,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static shell assets
+  // Never fall back to cache-first for any other /api path
+  if (url.pathname.startsWith('/api/')) return;
+
+  // Cache-first for static shell assets only
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => cached || fetch(request)),

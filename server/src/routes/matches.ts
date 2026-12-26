@@ -61,11 +61,18 @@ export function matchRoutes(matches: MatchService, simulators: Map<string, Simul
     const id = known(String(req.params.id));
     const rawSince = req.query.since;
     const rawCycle = req.query.cycle;
+    const rawInnings = req.query.innings;
+    const rawOver = req.query.over;
+    const latestOver = req.query.latestOver === '1' || req.query.latestOver === 'true';
     const since = rawSince === undefined || rawSince === '' ? 0 : Number(rawSince);
     const cycle = rawCycle === undefined || rawCycle === '' ? undefined : Number(rawCycle);
+    const innings = rawInnings === undefined || rawInnings === '' ? undefined : Number(rawInnings);
+    const over = rawOver === undefined || rawOver === '' ? undefined : Number(rawOver);
     if (!Number.isInteger(since) || since < 0) throw badRequest('since must be a non-negative integer');
     if (cycle !== undefined && (!Number.isInteger(cycle) || cycle < 1)) throw badRequest('cycle must be a positive integer');
-    res.json(await social.commentarySince(id, since, cycle));
+    if (innings !== undefined && (!Number.isInteger(innings) || innings < 1 || innings > 2)) throw badRequest('innings must be 1 or 2');
+    if (over !== undefined && (!Number.isInteger(over) || over < 1)) throw badRequest('over must be a positive integer');
+    res.json(await social.commentarySince(id, since, cycle, { innings, over, latestOver }));
   });
 
   r.get('/:id/leaderboard', async (req, res) => {

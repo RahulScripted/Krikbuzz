@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo } from 'react';
+import { BrowserRouter, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useCelebrations } from '@/hooks/useCelebrations';
 import { useMatch } from '@/hooks/useMatch';
 import { derive } from '@/lib/match';
@@ -8,7 +8,9 @@ import { LEGAL_DOCS } from '@/pages/legal/data';
 import { LoginPage } from '@/pages/login';
 import { MatchCentrePage } from '@/pages/match-centre';
 import { NotFoundPage } from '@/pages/not-found';
+import { ResetPasswordPage } from '@/pages/reset-password';
 import { ServerErrorPage } from '@/pages/server-error';
+import { SettingsPage } from '@/pages/settings';
 import { DEFAULT_MATCH_ID } from '@/routes/pages';
 import { useAppSelector } from '@/store/hooks';
 import { Assistant } from '@/ui/assistant';
@@ -22,6 +24,8 @@ import { MatchCentreSkeleton } from '@/ui/skeletons';
 import { StatusPage } from '@/ui/status-page';
 import ClickSpark from '@/components/click-spark/ClickSpark';
 import { WarmTooltipGroup } from '@/ui/warm-tooltip';
+
+const PastMatchCentre = lazy(() => import('@/components/tournament/PastMatchCentre').then((m) => ({ default: m.PastMatchCentre })));
 
 function MatchCentreRoute() {
   const announcement = useAppSelector((s) => s.match.announcement);
@@ -81,6 +85,36 @@ function MatchCentreRoute() {
   );
 }
 
+function PastMatchRoute() {
+  const { fixtureId } = useParams();
+  const parsedId = Number(fixtureId);
+  const { view, paused, error, errorCode, retry } = useMatch(DEFAULT_MATCH_ID);
+  const derived = useMemo(() => (view ? derive(view) : null), [view]);
+
+  if (!Number.isInteger(parsedId) || parsedId < 1) {
+    return <NotFoundPage />;
+  }
+
+  return (
+    <>
+      <MatchesTicker view={view} derived={derived} paused={paused} />
+      <div className="mx-auto w-full max-w-[1180px] flex-1 px-3 pb-7 pt-2.5">
+        {view && derived ? (
+          <Suspense fallback={<MatchCentreSkeleton tab="live" />}>
+            <PastMatchCentre fixtureId={parsedId} matchId={DEFAULT_MATCH_ID} view={view} derived={derived} />
+          </Suspense>
+        ) : error ? (
+          <div className="rounded-lg border border-line bg-white" role="status">
+            <StatusPage code={errorCode} title="That delivery did not reach the score desk" message={error} onRetry={retry} />
+          </div>
+        ) : (
+          <MatchCentreSkeleton tab="live" />
+        )}
+      </div>
+    </>
+  );
+}
+
 function ScrollToTop() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -107,7 +141,10 @@ export function App() {
             <ErrorBoundary><Header /></ErrorBoundary>
             <Routes>
               <Route path="/" element={<ErrorBoundary><MatchCentreRoute /></ErrorBoundary>} />
+              <Route path="/past/:fixtureId" element={<ErrorBoundary><PastMatchRoute /></ErrorBoundary>} />
               <Route path="/login" element={<ErrorBoundary><LoginPage /></ErrorBoundary>} />
+              <Route path="/settings" element={<ErrorBoundary><SettingsPage /></ErrorBoundary>} />
+              <Route path="/reset-password" element={<ErrorBoundary><ResetPasswordPage /></ErrorBoundary>} />
               <Route path="/privacy" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.privacy} /></ErrorBoundary>} />
               <Route path="/terms" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.terms} /></ErrorBoundary>} />
               <Route path="/legal" element={<ErrorBoundary><LegalPage doc={LEGAL_DOCS.legal} /></ErrorBoundary>} />

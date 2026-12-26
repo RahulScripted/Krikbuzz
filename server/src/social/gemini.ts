@@ -11,7 +11,7 @@ export const SITE_ABOUT =
   'Krikbuzz Live is a cricket match centre. You can follow a live demo match ball by ball, read the scorecard, squads, overs and graphs, make predictions, and talk with other fans in the chat. All match data is fictional.';
 
 export const DEVELOPER_ANSWER =
-  'Krikbuzz is built by Rahul Goswami, a Junior Software Engineer – Frontend at Mintifi (Mumbai, June 2025 – Present) with 1.7+ years of experience. He builds production web and mobile apps with React.js, Next.js, TypeScript, React Native (Expo), Redux Toolkit, TanStack Query, Node.js, and Express.js. At Mintifi, he serves 25K+ active customers, improved dashboard performance by ~30% (Lighthouse 70→91), built 4 configurable loan-offer modules, integrated Paytm/PayU, and migrated a legacy React 15 portal to Next.js with QR scanning, TOTP, RBAC, and VAPT fixes (~40% fewer manual errors). He holds a B.Tech in IT from Bankura Unnayani Institute of Engineering (CGPA 8.29/10), built Imagify (AI Image Generation SaaS, top 3 department project), is 3-Star on CodeChef (explosion_king, peak 1689), and solved 388+ LeetCode problems (RahulScripted, peak 1712). Email: goswami.rahul1002@gmail.com.';
+  'Krikbuzz Live was built by Rahul Goswami, a Software Engineer at Mintifi (Mumbai). He specializes in React, Next.js, TypeScript, and Node.js — you can reach him at goswami.rahul1002@gmail.com.';
 
 const SITE_PROMPT = [
   'You are the Krikbuzz Live website assistant.',
@@ -33,12 +33,22 @@ function isGreeting(question: string): boolean {
   return /^(hi+|hey+|hello+|helo|hlw|hlo|yo|namaste|good\s+(morning|afternoon|evening))\b/i.test(question.trim());
 }
 
+function extractSection(matchFacts: string, header: string): string | null {
+  const start = matchFacts.indexOf(header);
+  if (start === -1) return null;
+  const rest = matchFacts.slice(start + header.length);
+  // Sections are separated by a blank line followed by a known section header.
+  const nextMatch = rest.search(/\n\n(?:Live match|Top performers|Next upcoming match|Recent completed matches|Tournament standings|Prediction leaderboard|Fan poll votes): /);
+  const body = (nextMatch === -1 ? rest : rest.slice(0, nextMatch)).trim();
+  return body || null;
+}
+
 /** Local answers used when Gemini is off or fails. Never invents facts. */
 function localSiteAnswer(question: string, matchFacts?: string | null): string {
   const q = question.toLowerCase();
   // A greeting on its own gets a short welcome; a greeting with a question falls through.
   if (isGreeting(question) && question.trim().split(/\s+/).length <= 3) {
-    return 'Hello! Ask me about the match, the scorecard, predictions, fan chat, this website, or who built it.';
+    return 'Hello! Ask me about the match, past matches, standings, predictions, leaderboard, fan polls, chat, this website, or who built it.';
   }
   if (/thank/.test(q)) return 'You are welcome. Enjoy the match!';
   if (DEVELOPER_QUESTION.test(q)) {
@@ -47,11 +57,34 @@ function localSiteAnswer(question: string, matchFacts?: string | null): string {
   if (/what\s+is\s+krikbuzz|what'?s\s+krikbuzz|about\s+(this|the)\s+(site|website|app)|what\s+(does|do)\s+(krikbuzz|this site)/.test(q)) {
     return SITE_ABOUT;
   }
-  if (/predict|leaderboard|points/.test(q)) {
-    return 'In Predictions, pick the run bucket for an over before it starts. An exact pick earns 10 points and a near miss earns 3. The leaderboard shows the top fans for the current match.';
+  if (matchFacts && /top\s+(scorer|batter|batsman|bowler|wicket|performer)|most\s+(runs|wickets)|highest\s+score|best\s+bowling/.test(q)) {
+    const perf = extractSection(matchFacts, 'Top performers: ');
+    if (perf) return `Top performers in this match:\n\n${perf}`;
+  }
+  if (matchFacts && /next\s+match|upcoming|who\s+plays\s+next|after\s+this\s+match/.test(q)) {
+    const nextFix = extractSection(matchFacts, 'Next upcoming match: ');
+    if (nextFix) return `Next upcoming match: ${nextFix} at Krikbuzz Arena, Bengaluru.`;
+  }
+  if (matchFacts && /leaderboard|top\s+fan|rank|highest\s+point|who\s+is\s+leading/.test(q)) {
+    const lb = extractSection(matchFacts, 'Prediction leaderboard: ');
+    if (lb) return `Live prediction leaderboard:\n\n${lb}\n\nOpen the Predictions tab to play.`;
+    return 'No fans are on the leaderboard yet. Make a prediction for the next over to take the lead!';
+  }
+  if (matchFacts && /poll|vote|favorite|favourite|who\s+will\s+win/.test(q)) {
+    const votes = extractSection(matchFacts, 'Fan poll votes: ');
+    if (votes) return `Fan poll votes:\n\n${votes}`;
+  }
+  if (matchFacts && /standing|points?\s+table|group\s+[ab]|nrr|table|qualified/.test(q)) {
+    const standings = extractSection(matchFacts, 'Tournament standings: ');
+    if (standings) return `Tournament standings:\n\n${standings}\n\nOpen the Tournament tab for full fixtures.`;
+  }
+  if (/predict|points/.test(q)) {
+    const lb = matchFacts ? extractSection(matchFacts, 'Prediction leaderboard: ') : null;
+    const base = 'In Predictions, pick the run bucket for an over before it starts. An exact pick earns 10 points and a near miss earns 3.';
+    return lb ? `${base}\n\nTop fans right now:\n${lb}` : `${base} The leaderboard shows the top fans for the current match.`;
   }
   if (/reaction|emoji|chat|abuse|message/.test(q)) {
-    return 'Fan chat lets you send messages and cricket reactions. Keep it friendly: abuse is blocked, and you can send 5 messages in 10 seconds.';
+    return 'Fan chat lets you send messages and cricket reactions with other fans during the match. Please keep it friendly and respectful.';
   }
   if (/login|log in|sign\s?up|account|register|captcha|password/.test(q)) {
     return 'Use the Log in button in the header. You can create an account on the same page. A short sum checks that you are not a robot.';
@@ -59,8 +92,19 @@ function localSiteAnswer(question: string, matchFacts?: string | null): string {
   if (/data|real|fake|demo|fictional/.test(q)) {
     return 'All matches on Krikbuzz are a demo. The players, teams, and scores are fictional and the match runs on a live simulator.';
   }
+  if (matchFacts && /past|previous|recent|last\s+\d+|last\s+five|history|review|completed|all\s+match|tournament|summary|between/.test(q)) {
+    const body = extractSection(matchFacts, 'Recent completed matches (latest first): ');
+    if (body) {
+      return `Here are the latest completed matches:`;
+    }
+    return 'No completed past matches are recorded yet. Check the Live tab for the match in progress.';
+  }
+  if (/venue|stadium|ground|where|location|city|capacity|pitch|umpire|referee|series|time|schedule/.test(q)) {
+    return 'All matches are hosted at Krikbuzz Arena, Bengaluru, India (Capacity: 45,000 | Ends: Mahanadi River End & Pavilion End) as part of Krikbuzz Live Championship 2026.';
+  }
   if (matchFacts && /match|score|winning|playing|current|today|target|ov(er)?s|batter|bowler|team/.test(q)) {
-    return `${matchFacts} Open the Live tab for ball by ball updates.`;
+    const liveLine = matchFacts.split('\n')[0].replace(/^Live match:\s*/i, '');
+    return `${liveLine} Open the Live tab for ball-by-ball updates.`;
   }
   if (/graph|worm|partnership|run rate/.test(q)) {
     return 'The Graphs tab shows win probability, partnerships, runs per over, run rate, and the worm for both innings.';
@@ -127,6 +171,10 @@ export class GeminiAssistant {
     // The developer answer is fixed text, so the full background is always given.
     if (DEVELOPER_QUESTION.test(question.toLowerCase())) return { answer: DEVELOPER_ANSWER, source: 'local' };
     if (isGreeting(question)) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
+    // Past match reviews always use the cleanly formatted local list from PostgreSQL.
+    if (matchFacts && /past|previous|recent|last\s+\d+|last\s+five|history|review|completed|all\s+match|tournament|summary|between/.test(question.toLowerCase())) {
+      return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
+    }
     if (!this.enabled) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
     const facts = matchFacts ? `\nLive match facts: ${matchFacts}` : '';
     const raw = await this.generate(`${SITE_PROMPT}${facts}\nQuestion: ${JSON.stringify(question)}`, 220, 2600).catch(() => null);

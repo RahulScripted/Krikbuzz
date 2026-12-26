@@ -5,7 +5,6 @@ import { useMeQuery } from '@/hooks/useQueries';
 import { ApiError, api } from '@/lib/api';
 import { clearSession, setUser } from '@/store/authSlice';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { SettingsDialog } from './SettingsDialog';
 
 const userBtn =
   'min-h-[34px] whitespace-nowrap rounded-full border border-white/75 px-3 py-1.5 text-[0.8rem] font-bold text-white transition-colors hover:bg-white/15';
@@ -22,7 +21,6 @@ export function AccountMenu() {
   const logoutDialog = useRef<HTMLDialogElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
@@ -94,7 +92,7 @@ export function AccountMenu() {
                 className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[0.84rem] font-semibold text-ink hover:bg-[#f3f6f5]"
                 onClick={() => {
                   setMenuOpen(false);
-                  setSettingsOpen(true);
+                  navigate('/settings');
                 }}
               >
                 <Settings size={16} aria-hidden="true" /> Settings
@@ -113,8 +111,6 @@ export function AccountMenu() {
             </div>
           </div>
         )}
-
-        <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
         <dialog
           ref={logoutDialog}

@@ -19,8 +19,8 @@ flowchart TB
   end
 
   subgraph API["Node.js + Express 5 + ws Server (server/)"]
-    MW["Correlation ID + Sanitized JSON Logs + Brotli/Gzip + Rate Limit + p95 Metrics"]
-    Routes["REST API (/api/auth, /api/matches, /api/assistant)"]
+    MW["Helmet-grade Security Headers + HSTS + CORS (incl. PATCH) + 16kb Cap (413) + Redis Auth Rate Limit + p95 Metrics"]
+    Routes["REST API (/api/auth/* AES-256-GCM + Brevo SMTP OTP, /api/matches, /api/tournament/fixtures/:id/details, /api/assistant)"]
     AdminRoutes["Admin API (/api/admin/* · separate ADMIN_PAYLOAD_KEY)"]
     MatchSvc["MatchService + Pure Cricket Engine + Ring Buffer (2000 balls)"]
     Sim["Ball Simulator (Win 2m → Ann 1m → Toss → Wait 4m → Live)"]

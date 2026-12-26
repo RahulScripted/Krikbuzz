@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import { Award, CheckCircle2, Radio, Trophy, X } from 'lucide-react';
 import ParticleRays from '@/components/particle-rays/ParticleRays';
 import { KnockoutBracket, type Match as BracketMatch, type Round } from '@/components/ui/knockout-bracket';
@@ -38,6 +39,7 @@ export function Tournament({
   defaultTab?: 'overview' | 'past';
 }) {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const reduxPastId = useAppSelector((s) => s.match.selectedPastMatchId);
   const [tab, setTab] = useState<'overview' | 'past'>(defaultTab);
   const [selectedPastId, setSelectedPastId] = useState<number | null>(reduxPastId);
@@ -205,8 +207,8 @@ export function Tournament({
         {tab === 'past' ? (
           <div className="rounded-2xl border border-line bg-white p-4 shadow-card">
             <div className="mb-3 h-4 w-28 animate-pulse rounded bg-[#eef2ef]" />
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {[0, 1].map((i) => (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
                 <div key={i} className="rounded-xl border border-line bg-[#fbfcfb] p-4">
                   <div className="mb-3 flex justify-between">
                     <div className="h-3 w-24 animate-pulse rounded bg-[#eef2ef]" />
@@ -359,7 +361,7 @@ export function Tournament({
               Current live match: <strong className="text-ink">{view.detail.teamA} vs {view.detail.teamB}</strong> ({liveScoreText}). Completed results will appear here automatically.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {pastMatches.map((m) => {
                 const margin =
                   m.resultText ??
@@ -374,13 +376,17 @@ export function Tournament({
                   <article
                     key={m.id}
                     className="cursor-pointer rounded-xl border border-line bg-[#fbfcfb] p-4 transition-colors hover:border-brand/60 hover:bg-white"
-                    onClick={() => dispatch(openPastMatch(m.id))}
+                    onClick={() => {
+                      dispatch(openPastMatch(m.id));
+                      navigate(`/past/${m.id}`);
+                    }}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         dispatch(openPastMatch(m.id));
+                        navigate(`/past/${m.id}`);
                       }
                     }}
                   >

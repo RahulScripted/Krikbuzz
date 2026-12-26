@@ -67,4 +67,16 @@ test.describe('Auth & Roles', () => {
     });
     expect(res.status()).toBe(401);
   });
+
+  test('forgot-password always responds 200 and reset-password rejects invalid token with 400', async ({ request }) => {
+    const forgot = await request.post(`${API_URL}/api/auth/forgot-password`, {
+      data: { email: 'nonexistent@example.com' },
+    });
+    expect(forgot.status()).toBe(200);
+
+    const reset = await request.post(`${API_URL}/api/auth/reset-password`, {
+      data: { token: 'invalid.token.value', newPassword: 'NewStrongPassword1!' },
+    });
+    expect(reset.status()).toBe(400);
+  });
 });

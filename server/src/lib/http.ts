@@ -39,9 +39,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     res.status(400).json({ error: 'bad_request', message: 'Invalid request' });
     return;
   }
-  // Malformed JSON from express.json()
+  // Malformed JSON or oversized payload from express.json()
   if (err?.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'bad_request', message: 'Body is not valid JSON' });
+    return;
+  }
+  if (err?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'payload_too_large', message: 'Request body is too large' });
     return;
   }
   console.error('[http] unhandled error:', err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error');

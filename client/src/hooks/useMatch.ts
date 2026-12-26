@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LiveFeed } from '@/lib/feed';
 import { ApiError, api } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -13,7 +13,8 @@ export function useMatch(matchId: string) {
 
   const query = useMatchQuery(matchId);
   const [lastError, setLastError] = useState<Error | null>(null);
-  const { data: detail, dataUpdatedAt, refetch } = query;
+  const lastRefetchedDelayRef = useRef<string | null>(null);
+  const { data: detail, refetch } = query;
 
   useEffect(() => {
     if (query.error instanceof Error) setLastError(query.error);
@@ -30,7 +31,7 @@ export function useMatch(matchId: string) {
     dispatch(setOverIntro(detail.nextDelivery?.ballInOver === 1 ? detail.nextDelivery : null));
 
     let active = true;
-    void api.commentary(matchId, detail.cycleStartSeq - 1, detail.cycle)
+    void api.commentary(matchId, detail.cycleStartSeq - 1, detail.cycle, { latestOver: true })
       .then((result) => { if (active) dispatch(loadCommentary(result.commentary)); })
       .catch(() => undefined);
 
@@ -42,8 +43,12 @@ export function useMatch(matchId: string) {
       onPaused: (value) => dispatch(setPaused(value)),
       onDelay: (value) => {
         dispatch(setDelay(value));
-        if (value?.reason === 'announcement' || value?.reason === 'toss') {
-          void retry();
+        if (value && (value.reason === 'announcement' || value.reason === 'toss')) {
+          const delayKey = `${value.reason}:${value.endsAt}`;
+          if (lastRefetchedDelayRef.current !== delayKey) {
+            lastRefetchedDelayRef.current = delayKey;
+            void retry();
+          }
         }
       },
       onToss: (value) => dispatch(setToss(value)),
@@ -66,7 +71,7 @@ export function useMatch(matchId: string) {
       window.removeEventListener('online', wake);
       document.removeEventListener('visibilitychange', wake);
     };
-  }, [matchId, detail, dataUpdatedAt, dispatch, retry]);
+  }, [matchId, detail?.cycle, detail?.teamA, detail?.teamB, dispatch, retry]);
 
   const activeError = query.error instanceof Error ? query.error : query.error ? new Error(String(query.error)) : view ? null : lastError;
   const error = activeError?.message ?? null;

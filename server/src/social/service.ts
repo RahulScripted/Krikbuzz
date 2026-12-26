@@ -3,11 +3,70 @@ import type { Bus } from '../lib/bus.js';
 import { HttpError, conflict } from '../lib/http.js';
 import type { MatchService } from '../match/service.js';
 import type { BallMessage } from '../match/messages.js';
+import { getTournamentSnapshot } from '../match/tournament.js';
 import { GeminiAssistant } from './gemini.js';
 import { askIntent, bucketFor, moderate, type Bucket, type ChatMessage } from './rules.js';
 
 const RATE_MAX = 5;
 const LEADERBOARD_SIZE = 50;
+
+export type AssistantCard =
+  | {
+      kind: 'venue';
+      stadium: string;
+      city: string;
+      capacity: string;
+      ends: string;
+      series: string;
+      time: string;
+      umpires: string;
+      thirdUmpire: string;
+      referee: string;
+    }
+  | {
+      kind: 'live';
+      teamA: string;
+      teamB: string;
+      battingTeam: string;
+      runs: number;
+      wickets: number;
+      overs: string;
+      target: number | null;
+      result: string | null;
+      venue: string;
+      innings?: Array<{ battingTeam: string; runs: number; wickets: number; overs: string }>;
+    }
+  | {
+      kind: 'past';
+      items: Array<{
+        id: number;
+        label: string;
+        teamA: string;
+        teamB: string;
+        scoreA: string;
+        scoreB: string;
+        winner: string | null;
+        result: string;
+        mvpName: string | null;
+        mvpStat: string | null;
+      }>;
+    }
+  | {
+      kind: 'poll';
+      teamA: string;
+      teamB: string;
+      outcome: { A: number; B: number; total: number; percentA: number; percentB: number };
+      favorite: { A: number; B: number; total: number; percentA: number; percentB: number };
+    }
+  | {
+      kind: 'leaderboard';
+      items: Array<{ rank: number; name: string; points: number; exact: number; scored: number }>;
+    }
+  | {
+      kind: 'standings';
+      groupA: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+      groupB: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+    };
 
 export const REFUSAL =
   'I can only answer from this match’s stored ball data. Ask about the score, a batter, a bowler, the last over, the target or the result.';
@@ -279,8 +338,44 @@ export class SocialService {
     };
   }
 
-  /** Stored per-ball commentary, in delivery order, for reconnecting fans. */
-  async commentarySince(matchId: string, since: number, cycle?: number) {
+  /** Stored per-ball commentary, in delivery order, optionally scoped to one over or the latest over. */
+  async commentarySince(
+    matchId: string,
+    since: number,
+    cycle?: number,
+    opts?: { innings?: number; over?: number; latestOver?: boolean },
+  ) {
+    if (opts?.over !== undefined) {
+      const r = await this.db.query<{ seq: string | number; text: string }>(
+        `SELECT c.seq, c.text
+         FROM commentary c
+         JOIN balls b ON b.match_id = c.match_id AND b.seq = c.seq
+         WHERE c.match_id = $1 AND c.seq > $2 AND ($3::int IS NULL OR b.cycle = $3)
+           AND ($4::int IS NULL OR b.innings = $4) AND b.over = $5
+         ORDER BY c.seq ASC LIMIT 50`,
+        [matchId, since, cycle ?? null, opts.innings ?? null, opts.over],
+      );
+      return { commentary: r.rows.map((row) => ({ seq: Number(row.seq), text: row.text })) };
+    }
+    if (opts?.latestOver) {
+      const r = await this.db.query<{ seq: string | number; text: string }>(
+        `WITH latest AS (
+           SELECT cycle, innings, over
+           FROM balls
+           WHERE match_id = $1 AND ($3::int IS NULL OR cycle = $3)
+           ORDER BY seq DESC
+           LIMIT 1
+         )
+         SELECT c.seq, c.text
+         FROM commentary c
+         JOIN balls b ON b.match_id = c.match_id AND b.seq = c.seq
+         JOIN latest l ON b.cycle = l.cycle AND b.innings = l.innings AND b.over = l.over
+         WHERE c.match_id = $1 AND c.seq > $2
+         ORDER BY c.seq ASC LIMIT 50`,
+        [matchId, since, cycle ?? null],
+      );
+      return { commentary: r.rows.map((row) => ({ seq: Number(row.seq), text: row.text })) };
+    }
     const r = await this.db.query<{ seq: string | number; text: string }>(
       `SELECT c.seq, c.text
        FROM commentary c
@@ -303,17 +398,311 @@ export class SocialService {
 
   // ------------------------------------------------------------------- ask AI
 
-  /** Answers website questions for the floating assistant. No match data is invented. */
-  async siteAsk(question: string, matchId?: string): Promise<{ answer: string; source: string }> {
-    return this.ai.siteAnswer(question, matchId ? this.matchFacts(matchId) : null);
+  /** Answers website questions for the floating assistant using all live, past, standings, leaderboard, venue, and poll data. */
+  async siteAsk(question: string, matchId?: string): Promise<{ answer: string; source: string; card?: AssistantCard }> {
+    const q = question.toLowerCase();
+    const live = matchId ? this.matchFacts(matchId) : null;
+    const [past, standings, lb, votes, nextFixture] = await Promise.all([
+      this.recentMatchesData(),
+      this.standingsData(),
+      matchId ? this.leaderboard(matchId, 'match').then((r) => r.leaderboard).catch(() => []) : Promise.resolve([]),
+      matchId ? this.teamVotes(matchId).catch(() => null) : Promise.resolve(null),
+      this.nextUpcomingFixture(),
+    ]);
+    const performers = matchId ? this.topPerformersText(matchId) : null;
+    const facts = [
+      live ? `Live match: ${live}` : null,
+      performers ? `Top performers: ${performers}` : null,
+      nextFixture ? `Next upcoming match: ${nextFixture}` : null,
+      past.text ? `Recent completed matches (latest first): ${past.text}` : null,
+      standings.text ? `Tournament standings: ${standings.text}` : null,
+      lb.length > 0
+        ? `Prediction leaderboard: ${lb.slice(0, 5).map((e) => `${e.rank}. ${e.name} — ${e.points} pts (${e.exact} exact | ${e.scored} scored)`).join('\n')}`
+        : null,
+      votes && matchId
+        ? (() => {
+            const detail = this.matches.detail(matchId);
+            return `Fan poll votes: Match Winner Poll (${votes.outcome.total} votes): ${detail.teamA} ${votes.outcome.A} (${votes.outcome.percentA}%) | ${detail.teamB} ${votes.outcome.B} (${votes.outcome.percentB}%)\nFan Favorite Poll (${votes.favorite.total} votes): ${detail.teamA} ${votes.favorite.A} (${votes.favorite.percentA}%) | ${detail.teamB} ${votes.favorite.B} (${votes.favorite.percentB}%)`;
+          })()
+        : null,
+      'Venue: Krikbuzz Arena, Bengaluru, India (Capacity: 45,000 | Ends: Mahanadi River End, Pavilion End). Series: Krikbuzz Live Championship 2026.',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+
+    // Match questions naming specific teams (e.g., "match between Kolkata Knight Riders and Rajasthan Royals").
+    const TEAM_ALIASES: Array<[string, string[]]> = [
+      ['Kolkata Knight Riders', ['kkr', 'kolkata', 'knight riders']],
+      ['Rajasthan Royals', ['rr', 'rajasthan', 'royals']],
+      ['Royal Challengers Bengaluru', ['rcb', 'bengaluru', 'bangalore', 'royal challengers']],
+      ['Mumbai Indians', ['mi', 'mumbai', 'indians']],
+      ['Chennai Super Kings', ['csk', 'chennai', 'super kings']],
+      ['Sunrisers Hyderabad', ['srh', 'hyderabad', 'sunrisers']],
+      ['Gujarat Titans', ['gt', 'gujarat', 'titans']],
+      ['Punjab Kings', ['pbks', 'punjab', 'kings']],
+      ['Delhi Capitals', ['dc', 'delhi', 'capitals']],
+      ['Lucknow Super Giants', ['lsg', 'lucknow', 'super giants']],
+    ];
+    const mentionedTeams = TEAM_ALIASES
+      .filter(([, aliases]) => aliases.some((a) => new RegExp(`\\b${a}\\b`, 'i').test(q)))
+      .map(([name]) => name);
+
+    let card: AssistantCard | undefined;
+    let forcedAnswer: string | undefined;
+    if (/venue|stadium|ground|where|location|city|capacity|pitch|umpire|referee|series|schedule/.test(q)) {
+      card = {
+        kind: 'venue',
+        stadium: 'Krikbuzz Arena',
+        city: 'Bengaluru, India',
+        capacity: '45,000',
+        ends: 'Mahanadi River End, Pavilion End',
+        series: 'Krikbuzz Live Championship 2026',
+        time: '7:00 PM IST (1:30 PM GMT)',
+        umpires: 'A. Padmanabhan, V. Sharma',
+        thirdUmpire: 'J. Madanagopal',
+        referee: 'J. Srinath',
+      };
+    } else if (mentionedTeams.length >= 2 || (/between|vs|versus/.test(q) && mentionedTeams.length >= 1)) {
+      const matched = past.items.filter((m) =>
+        mentionedTeams.every((team) => m.teamA === team || m.teamB === team),
+      );
+      if (matched.length > 0) {
+        card = { kind: 'past', items: matched };
+        forcedAnswer =
+          matched.length === 1
+            ? `Here is the completed match between ${matched[0].teamA} and ${matched[0].teamB}:`
+            : `Found ${matched.length} completed matches:`;
+      } else {
+        const allMatched = await this.findCompletedMatchesByTeams(mentionedTeams);
+        if (allMatched.length > 0) {
+          card = { kind: 'past', items: allMatched };
+          forcedAnswer = `Here is the completed match between ${allMatched[0].teamA} and ${allMatched[0].teamB}:`;
+        }
+      }
+    } else if (/past|previous|recent|last\s+\d+|last\s+five|history|review|completed|all\s+match/.test(q) && past.items.length > 0) {
+      card = { kind: 'past', items: past.items };
+    } else if (/leaderboard|top\s+fan|rank|highest\s+point|who\s+is\s+leading/.test(q) && lb.length > 0) {
+      card = {
+        kind: 'leaderboard',
+        items: lb.slice(0, 5).map((e) => ({ rank: e.rank, name: e.name, points: e.points, exact: e.exact, scored: e.scored })),
+      };
+    } else if (/poll|vote|favorite|favourite|who\s+will\s+win/.test(q) && votes && matchId) {
+      const detail = this.matches.detail(matchId);
+      card = {
+        kind: 'poll',
+        teamA: detail.teamA,
+        teamB: detail.teamB,
+        outcome: { A: votes.outcome.A, B: votes.outcome.B, total: votes.outcome.total, percentA: votes.outcome.percentA, percentB: votes.outcome.percentB },
+        favorite: { A: votes.favorite.A, B: votes.favorite.B, total: votes.favorite.total, percentA: votes.favorite.percentA, percentB: votes.favorite.percentB },
+      };
+    } else if (/standing|points?\s+table|group\s+[ab]|nrr|table|qualified|tournament/.test(q) && (standings.groupA.length > 0 || standings.groupB.length > 0)) {
+      card = { kind: 'standings', groupA: standings.groupA, groupB: standings.groupB };
+    } else if (matchId && /match|score|winning|playing|current|today|target|ov(er)?s|batter|bowler|team/.test(q)) {
+      try {
+        const d = this.matches.detail(matchId);
+        card = {
+          kind: 'live',
+          teamA: d.teamA,
+          teamB: d.teamB,
+          battingTeam: d.score.battingTeam,
+          runs: d.score.runs,
+          wickets: d.score.wickets,
+          overs: d.score.overs,
+          target: d.score.target ?? null,
+          result: d.result?.text ?? null,
+          venue: 'Krikbuzz Arena, Bengaluru',
+          innings: (d.scorecard ?? []).map((c: { battingTeam: string; runs: number; wickets: number; overs: string }) => ({
+            battingTeam: c.battingTeam,
+            runs: c.runs,
+            wickets: c.wickets,
+            overs: c.overs,
+          })),
+        };
+      } catch {
+        // ignore if match unavailable
+      }
+    }
+
+    if (forcedAnswer) {
+      return { answer: forcedAnswer, source: 'local', ...(card ? { card } : {}) };
+    }
+    const reply = await this.ai.siteAnswer(question, facts || null);
+    return { ...reply, ...(card ? { card } : {}) };
   }
 
-  /** A short, true snapshot of the live match for the assistant. */
+  /** Top batter and top bowler from both innings of the live match. */
+  private topPerformersText(matchId: string): string | null {
+    try {
+      const cards = this.matches.detail(matchId).scorecard ?? [];
+      const allBatters = cards.flatMap((c) => c.batting.map((b) => ({ ...b, team: c.battingTeam })));
+      const allBowlers = cards.flatMap((c) => c.bowling);
+      const topBat = [...allBatters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
+      const topBowl = [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+      const parts: string[] = [];
+      if (topBat) {
+        const sr = topBat.balls > 0 ? ((topBat.runs / topBat.balls) * 100).toFixed(1) : '0.0';
+        parts.push(`Top Batter: ${topBat.name} (${topBat.team}) — ${topBat.runs} (${topBat.balls}) | ${topBat.fours}x4, ${topBat.sixes}x6 | SR ${sr}`);
+      }
+      if (topBowl) {
+        parts.push(`Top Bowler: ${topBowl.name} — ${topBowl.wickets}/${topBowl.runs} (${topBowl.overs} ov)`);
+      }
+      return parts.length > 0 ? parts.join('\n') : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Next upcoming fixture in the tournament. */
+  private async nextUpcomingFixture(): Promise<string | null> {
+    try {
+      const r = await this.db.query<{ label: string; team_a: string | null; team_b: string | null }>(
+        `SELECT label, team_a, team_b FROM tournament_fixtures WHERE status = 'upcoming' AND team_a IS NOT NULL AND team_b IS NOT NULL ORDER BY id ASC LIMIT 1`,
+      );
+      const row = r.rows[0];
+      if (!row) return null;
+      return `${row.label.replace(/\s*·\s*/g, ' | ')}: ${row.team_a} vs ${row.team_b}`;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Finds completed matches featuring all specified teams (even beyond the latest 5). */
+  private async findCompletedMatchesByTeams(teams: string[]): Promise<Extract<AssistantCard, { kind: 'past' }>['items']> {
+    try {
+      const r = await this.db.query<{
+        id: number;
+        label: string;
+        team_a: string | null;
+        team_b: string | null;
+        home_runs: number | null;
+        home_wickets: number | null;
+        away_runs: number | null;
+        away_wickets: number | null;
+        result_text: string | null;
+        winner: string | null;
+        mvp_name: string | null;
+        mvp_stat: string | null;
+      }>(
+        `SELECT id, label, team_a, team_b, home_runs, home_wickets, away_runs, away_wickets,
+                result_text, winner, mvp_name, mvp_stat
+         FROM tournament_fixtures
+         WHERE status = 'completed'
+         ORDER BY id DESC`,
+      );
+      return r.rows
+        .filter((row) => teams.every((t) => row.team_a === t || row.team_b === t))
+        .slice(0, 5)
+        .map((row) => ({
+          id: row.id,
+          label: row.label.replace(/\s*·\s*/g, ' | '),
+          teamA: row.team_a ?? 'TBA',
+          teamB: row.team_b ?? 'TBA',
+          scoreA: row.home_runs !== null ? `${row.home_runs}${row.home_wickets !== null ? `/${row.home_wickets}` : ''}` : '—',
+          scoreB: row.away_runs !== null ? `${row.away_runs}${row.away_wickets !== null ? `/${row.away_wickets}` : ''}` : '—',
+          winner: row.winner,
+          result: row.result_text || (row.winner ? `${row.winner} won` : 'Completed'),
+          mvpName: row.mvp_name,
+          mvpStat: row.mvp_stat,
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  /** Up to 5 most recent completed tournament matches (text + structured cards). */
+  private async recentMatchesData(): Promise<{
+    text: string | null;
+    items: Extract<AssistantCard, { kind: 'past' }>['items'];
+  }> {
+    try {
+      const r = await this.db.query<{
+        id: number;
+        label: string;
+        team_a: string | null;
+        team_b: string | null;
+        home_runs: number | null;
+        home_wickets: number | null;
+        away_runs: number | null;
+        away_wickets: number | null;
+        result_text: string | null;
+        winner: string | null;
+        mvp_name: string | null;
+        mvp_stat: string | null;
+      }>(
+        `SELECT id, label, team_a, team_b, home_runs, home_wickets, away_runs, away_wickets,
+                result_text, winner, mvp_name, mvp_stat
+         FROM tournament_fixtures
+         WHERE status = 'completed'
+         ORDER BY id DESC
+         LIMIT 5`,
+      );
+      if (r.rows.length === 0) return { text: null, items: [] };
+      const items = r.rows.map((row) => ({
+        id: row.id,
+        label: row.label.replace(/\s*·\s*/g, ' | '),
+        teamA: row.team_a ?? 'TBA',
+        teamB: row.team_b ?? 'TBA',
+        scoreA: row.home_runs !== null ? `${row.home_runs}${row.home_wickets !== null ? `/${row.home_wickets}` : ''}` : '—',
+        scoreB: row.away_runs !== null ? `${row.away_runs}${row.away_wickets !== null ? `/${row.away_wickets}` : ''}` : '—',
+        winner: row.winner,
+        result: row.result_text || (row.winner ? `${row.winner} won` : 'Completed'),
+        mvpName: row.mvp_name,
+        mvpStat: row.mvp_stat,
+      }));
+      const text = items
+        .map((it, idx) => `${idx + 1}. ${it.label}\n   ${it.teamA} ${it.scoreA} vs ${it.teamB} ${it.scoreB}\n   ${it.result}${it.mvpName ? ` | MVP: ${it.mvpName}${it.mvpStat ? ` (${it.mvpStat})` : ''}` : ''}`)
+        .join('\n\n');
+      return { text, items };
+    } catch {
+      return { text: null, items: [] };
+    }
+  }
+
+  /** Current Group A & Group B tournament standings (text + structured cards). */
+  private async standingsData(): Promise<{
+    text: string | null;
+    groupA: Extract<AssistantCard, { kind: 'standings' }>['groupA'];
+    groupB: Extract<AssistantCard, { kind: 'standings' }>['groupB'];
+  }> {
+    try {
+      const t = await getTournamentSnapshot(this.db);
+      const mapRow = (r: (typeof t.groupA)[number]) => ({
+        short: r.team.short,
+        name: r.team.name,
+        played: r.played,
+        won: r.won,
+        lost: r.lost,
+        points: r.points,
+        nrr: r.nrr,
+      });
+      const groupA = t.groupA.map(mapRow);
+      const groupB = t.groupB.map(mapRow);
+      const fmtGroup = (label: string, rows: typeof groupA) =>
+        `${label}: ${rows.map((r) => `${r.short} ${r.points} pts (${r.won}W-${r.lost}L, NRR ${r.nrr >= 0 ? '+' : ''}${r.nrr.toFixed(2)})`).join(' | ')}`;
+      return { text: `${fmtGroup('Group A', groupA)}\n${fmtGroup('Group B', groupB)}`, groupA, groupB };
+    } catch {
+      return { text: null, groupA: [], groupB: [] };
+    }
+  }
+
+  /** A short, true snapshot of both innings of the live match for the assistant. */
   private matchFacts(matchId: string): string | null {
     try {
       const detail = this.matches.detail(matchId);
       const score = detail.score;
       const result = detail.result?.text;
+      const innParts = (detail.scorecard ?? []).map(
+        (c: { battingTeam: string; runs: number; wickets: number; overs: string }) =>
+          `${c.battingTeam} ${c.runs}/${c.wickets} (${c.overs} ov)`,
+      );
+      if (innParts.length > 0) {
+        const suffix = result
+          ? ` Result: ${result}.`
+          : score.target
+            ? ` ${score.battingTeam} chasing ${score.target}.`
+            : '';
+        return `${detail.teamA} vs ${detail.teamB}. ${innParts.join(' | ')}.${suffix}`;
+      }
       return result
         ? `${detail.teamA} vs ${detail.teamB}. Result: ${result}.`
         : `${detail.teamA} vs ${detail.teamB}. ${score.battingTeam} are ${score.runs}/${score.wickets} after ${score.overs} overs${score.target ? `, chasing ${score.target}` : ''}.`;

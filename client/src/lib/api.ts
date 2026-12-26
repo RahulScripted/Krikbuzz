@@ -25,11 +25,11 @@ function friendlyError(status: number, serverMessage?: unknown): string {
   return 'That did not go as planned. Please try again.';
 }
 
-async function request<T>(path: string, options: { token?: string; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, options: { token?: string; body?: unknown; method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE' } = {}): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/api${path}`, {
-      method: options.body === undefined ? 'GET' : 'POST',
+      method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
       headers: {
         ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(options.token ? { Authorization: `Bearer ${options.token}` } : {}),
@@ -45,6 +45,64 @@ async function request<T>(path: string, options: { token?: string; body?: unknow
   }
   return data as T;
 }
+
+export type AssistantCard =
+  | {
+      kind: 'venue';
+      stadium: string;
+      city: string;
+      capacity: string;
+      ends: string;
+      series: string;
+      time: string;
+      umpires: string;
+      thirdUmpire: string;
+      referee: string;
+    }
+  | {
+      kind: 'live';
+      teamA: string;
+      teamB: string;
+      battingTeam: string;
+      runs: number;
+      wickets: number;
+      overs: string;
+      target: number | null;
+      result: string | null;
+      venue: string;
+      innings?: Array<{ battingTeam: string; runs: number; wickets: number; overs: string }>;
+    }
+  | {
+      kind: 'past';
+      items: Array<{
+        id: number;
+        label: string;
+        teamA: string;
+        teamB: string;
+        scoreA: string;
+        scoreB: string;
+        winner: string | null;
+        result: string;
+        mvpName: string | null;
+        mvpStat: string | null;
+      }>;
+    }
+  | {
+      kind: 'poll';
+      teamA: string;
+      teamB: string;
+      outcome: { A: number; B: number; total: number; percentA: number; percentB: number };
+      favorite: { A: number; B: number; total: number; percentA: number; percentB: number };
+    }
+  | {
+      kind: 'leaderboard';
+      items: Array<{ rank: number; name: string; points: number; exact: number; scored: number }>;
+    }
+  | {
+      kind: 'standings';
+      groupA: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+      groupB: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+    };
 
 export const api = {
   match: (id: string) => request<MatchDetail>(`/matches/${encodeURIComponent(id)}`),
@@ -133,10 +191,20 @@ export const api = {
       commentary: string;
     }>;
   }>(`/tournament/fixtures/${id}/details`),
-  commentary: (id: string, since: number, cycle: number) =>
-    request<{ commentary: { seq: number; text: string }[] }>(
-      `/matches/${encodeURIComponent(id)}/commentary?since=${since}&cycle=${cycle}`,
-    ),
+  commentary: (
+    id: string,
+    since: number,
+    cycle: number,
+    opts?: { innings?: number; over?: number; latestOver?: boolean },
+  ) => {
+    const q = new URLSearchParams({ since: String(since), cycle: String(cycle) });
+    if (opts?.innings !== undefined) q.set('innings', String(opts.innings));
+    if (opts?.over !== undefined) q.set('over', String(opts.over));
+    if (opts?.latestOver) q.set('latestOver', '1');
+    return request<{ commentary: { seq: number; text: string }[] }>(
+      `/matches/${encodeURIComponent(id)}/commentary?${q.toString()}`,
+    );
+  },
   signup: async (body: { email: string; password: string; name: string }) =>
     decryptAuthPayload<Session>(await request<Session | { payload: string }>('/auth/signup', { body: await encryptAuthPayload(body) })),
   login: async (body: { email: string; password: string }) =>
@@ -144,11 +212,35 @@ export const api = {
   logout: (token: string) => request<{ ok: boolean }>('/auth/logout', { token, body: {} }),
   verifyAdminBirthday: (token: string, birthday: string) =>
     request<{ ok: boolean }>('/auth/admin-security-check', { token, body: { birthday } }),
+  forgotPassword: async (email: string) =>
+    decryptAuthPayload<{ ok: boolean; message: string }>(
+      await request<{ ok: boolean; message: string } | { payload: string }>('/auth/forgot-password', {
+        body: await encryptAuthPayload({ email }),
+      }),
+    ),
+  resetPassword: async (body: { email: string; otp: string; newPassword: string } | { token: string; newPassword: string }) =>
+    decryptAuthPayload<{ ok: boolean; message: string }>(
+      await request<{ ok: boolean; message: string } | { payload: string }>('/auth/reset-password', {
+        body: await encryptAuthPayload(body),
+      }),
+    ),
   me: (token: string) => request<{ user: User }>('/auth/me', { token }),
-  updateProfile: (token: string, body: { name: string; email: string }) =>
-    request<Session>('/auth/profile', { token, body }),
-  changePassword: (token: string, body: { currentPassword: string; newPassword: string }) =>
-    request<{ ok: boolean }>('/auth/password', { token, body }),
+  updateProfile: async (token: string, body: { name: string; email: string; currentPassword?: string }) =>
+    decryptAuthPayload<Session>(
+      await request<Session | { payload: string }>('/auth/profile', {
+        method: 'PATCH',
+        token,
+        body: await encryptAuthPayload(body),
+      }),
+    ),
+  changePassword: async (token: string, body: { currentPassword: string; newPassword: string }) =>
+    decryptAuthPayload<{ ok: boolean }>(
+      await request<{ ok: boolean } | { payload: string }>('/auth/password', {
+        method: 'PATCH',
+        token,
+        body: await encryptAuthPayload(body),
+      }),
+    ),
   leaderboard: (id: string, scope: 'match' | 'all' = 'match') =>
     request<{ cycle: number; leaderboard: LeaderboardEntry[] }>(
       `/matches/${encodeURIComponent(id)}/leaderboard?scope=${scope}`,
@@ -169,7 +261,7 @@ export const api = {
   ask: (id: string, token: string, question: string) =>
     request<{ answer: string }>(`/matches/${encodeURIComponent(id)}/ask`, { token, body: { question } }),
   assistant: (question: string, matchId?: string) =>
-    request<{ answer: string; source?: string }>('/assistant', { body: { question, matchId } }),
+    request<{ answer: string; source?: string; card?: AssistantCard }>('/assistant', { body: { question, matchId } }),
   simulate: (id: string, token: string, body: { action: 'start' | 'stop' | 'reset' | 'speed'; intervalMs?: number }) =>
     request<{ simulator: { running: boolean; intervalMs: number } }>(
       `/matches/${encodeURIComponent(id)}/simulate`,

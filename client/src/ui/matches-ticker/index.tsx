@@ -152,7 +152,7 @@ export function MatchesTicker({ view, derived, paused }: Props) {
                 onClick={() => {
                   setOpen(false);
                   dispatch(openPastMatch(m.id));
-                  navigate('/');
+                  navigate(`/past/${m.id}`);
                 }}
               >
                 <div className="min-w-0">

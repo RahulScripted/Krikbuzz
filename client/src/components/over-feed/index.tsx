@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useAppSelector } from '@/store/hooks';
+import { api } from '@/lib/api';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { loadCommentary } from '@/store/matchSlice';
 import { byOver, type MatchView, type OverGroup } from '@/lib/match';
 import { DeliveryRow } from './components/DeliveryRow';
 import { OverStrip } from './components/OverStrip';
@@ -10,8 +12,10 @@ import { EmptyState } from '@/ui/empty';
 import type { Derived } from '@/lib/match';
 
 export function OverFeed({ view, derived }: { view: MatchView; derived: Derived }) {
+  const dispatch = useAppDispatch();
   const overs = useMemo(() => byOver(view.balls), [view.balls]);
   const [picked, setPicked] = useState<number | null>(null);
+  const fetchedOversRef = useRef<Set<string>>(new Set());
   const total = view.detail.oversPerInnings;
   const commentary = useAppSelector((s) => s.match.commentary);
   const overIntro = useAppSelector((s) => s.match.overIntro);
@@ -98,6 +102,31 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
     setPicked(null);
   }, [current?.over, innings]);
 
+  // Fetch commentary lazily for whichever over is being viewed if any ball is missing text.
+  useEffect(() => {
+    if (!shown || shown.balls.length === 0) return;
+    const missing = shown.balls.some((b) => commentary[b.seq] === undefined);
+    if (!missing) return;
+    const cacheKey = `${derived.state.cycle}:${shown.innings}:${shown.over}`;
+    if (fetchedOversRef.current.has(cacheKey)) return;
+    fetchedOversRef.current.add(cacheKey);
+    let active = true;
+    void api
+      .commentary(view.detail.id, view.detail.cycleStartSeq - 1, derived.state.cycle, {
+        innings: shown.innings,
+        over: shown.over,
+      })
+      .then((res) => {
+        if (active && res.commentary.length > 0) dispatch(loadCommentary(res.commentary));
+      })
+      .catch(() => {
+        fetchedOversRef.current.delete(cacheKey);
+      });
+    return () => {
+      active = false;
+    };
+  }, [shown?.key, shown?.balls.length, derived.state.cycle, view.detail.id, view.detail.cycleStartSeq, commentary, dispatch]);
+
   const step = (dir: -1 | 1) => {
     const base = selected ?? current?.over ?? 1;
     const wanted = Math.min(total, Math.max(1, base + dir));
@@ -125,7 +154,7 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
                 : `Match ${derived.state.cycle}: ${view.detail.teamA} vs ${view.detail.teamB} — captains are heading out for the toss.`}
             </span>
           </div>
-          <span className="shrink-0 text-[0.95rem] font-extrabold tabular-nums text-[#7fe0c0]">
+          <span className="w-full shrink-0 pt-1 text-center text-4xl font-black leading-none tracking-tight tabular-nums text-[#7fe0c0] sm:w-auto sm:pt-0 sm:text-left sm:text-[0.95rem] sm:font-extrabold">
             {preMatchDelay.reason === 'toss' ? '' : 'Toss in '}
             {String(Math.floor(preMatchLeft / 60)).padStart(2, '0')}:{String(preMatchLeft % 60).padStart(2, '0')}
           </span>
@@ -168,13 +197,23 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
           <InningsBreak derived={derived} />
           <StrategicTimeout />
 
+          {introPending && bowlerIntro && !inningsIntro && (
+            <p
+              className="mb-2 rounded-md border border-[#d6ebe2] bg-[#f4fbf8] px-3 py-2 text-[0.84rem] font-semibold leading-relaxed text-brand-dark"
+              role="status"
+              aria-live="polite"
+            >
+              {bowlerIntro}
+            </p>
+          )}
+
           <ol reversed>
             {shown.balls.map((b) => (
               <DeliveryRow key={b.seq} ball={b} commentary={commentary[b.seq]} />
             ))}
           </ol>
 
-          {bowlerIntro && !inningsIntro && (
+          {bowlerIntro && !inningsIntro && !introPending && (
             <p className="border-t border-[#f1f3f2] px-1 pt-2.5 pb-1 text-[0.84rem] font-normal leading-relaxed text-ink" role="status" aria-live="polite">
               {bowlerIntro}
             </p>

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowUp, Mic, MicOff, X, Zap } from 'lucide-react';
+import { ArrowUp, Mic, Trash2, X, Zap } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
-import { api } from '@/lib/api';
+import { AiRecorder } from '@/components/ui/tweenly-ai-recorder';
+import { api, type AssistantCard } from '@/lib/api';
 import { DEFAULT_MATCH_ID } from '@/routes/pages';
 import { useAppSelector } from '@/store/hooks';
 import { OPEN_ASSISTANT } from '@/ui/assistant/open';
 import { TypingIndicator } from '@/ui/typing-indicator';
+import { AssistantCardView } from './components/AssistantCardView';
 import { BURST_PATH } from './lib/burst';
 import { useFlowerBurst } from './hooks/useFlowerBurst';
 
@@ -14,15 +16,45 @@ interface Turn {
   id: number;
   role: 'user' | 'assistant';
   text: string;
+  card?: AssistantCard;
+}
+
+interface SpeechResultEvent {
+  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+}
+
+interface SpeechErrorEvent {
+  error: string;
+}
+
+interface SpeechRecognitionInstance {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((e: SpeechResultEvent) => void) | null;
+  onend: (() => void) | null;
+  onerror: ((e: SpeechErrorEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
 }
 
 const GREETING =
   'Hello! I am the Krikbuzz assistant. Ask me about live scores, the scorecard, predictions, fan chat, graphs, or your account.';
 const FAILED =
   'I could not reach the assistant just now. Please try again. If it still fails, contact support@krikbuzz.com.';
-const CHIPS = ['What is Krikbuzz?', 'How do predictions work?', 'Is the match data real?', 'How do I create an account?'];
+const CHIPS = ['Live score', 'Last 5 matches', 'Standings', 'Match venue', 'Top scorer', 'Who built this?'];
 
 let nextId = 1;
+
+function getSpeechRecognitionCtor(): (new () => SpeechRecognitionInstance) | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const w = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionInstance;
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
+}
 
 /** Floating ask-AI widget. Answers website questions; unknown topics get the support line. */
 export function Assistant() {
@@ -33,34 +65,50 @@ export function Assistant() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState('');
+  const [micPermission, setMicPermission] = useState<'granted' | 'prompt' | 'denied'>('prompt');
+  const [micDialogOpen, setMicDialogOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([{ id: 0, role: 'assistant', text: GREETING }]);
   const logRef = useRef<HTMLDivElement>(null);
+  const recRef = useRef<SpeechRecognitionInstance | null>(null);
+  const transcriptRef = useRef('');
+  const submittedRef = useRef(false);
 
-  const SpeechRecognitionCtor =
-    typeof window !== 'undefined'
-      ? ((window as unknown as { SpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void }; webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void } }).SpeechRecognition ??
-         (window as unknown as { webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void; stop: () => void } }).webkitSpeechRecognition)
-      : undefined;
+  const SpeechRecognitionCtor = getSpeechRecognitionCtor();
 
-  const startVoice = () => {
-    if (!SpeechRecognitionCtor || listening || ask.isPending) return;
-    try {
-      const rec = new SpeechRecognitionCtor();
-      rec.lang = 'en-IN';
-      rec.interimResults = false;
-      rec.onresult = (e) => {
-        const transcript = e.results?.[0]?.[0]?.transcript?.trim();
-        if (transcript) {
-          setText(transcript);
-        }
-      };
-      rec.onerror = () => setListening(false);
-      rec.onend = () => setListening(false);
-      setListening(true);
-      rec.start();
-    } catch {
-      setListening(false);
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.permissions?.query) return;
+    let statusObj: PermissionStatus | null = null;
+    navigator.permissions
+      .query({ name: 'microphone' as PermissionName })
+      .then((status) => {
+        statusObj = status;
+        setMicPermission(status.state === 'granted' ? 'granted' : status.state === 'denied' ? 'denied' : 'prompt');
+        status.onchange = () => {
+          setMicPermission(status.state === 'granted' ? 'granted' : status.state === 'denied' ? 'denied' : 'prompt');
+        };
+      })
+      .catch(() => undefined);
+    return () => {
+      if (statusObj) statusObj.onchange = null;
+    };
+  }, []);
+
+  const stopVoice = (abort = false) => {
+    const rec = recRef.current;
+    recRef.current = null;
+    if (rec) {
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      try {
+        if (abort) rec.abort();
+        else rec.stop();
+      } catch {
+        // ignore if already stopped
+      }
     }
+    setListening(false);
   };
 
   const ask = useMutation({
@@ -72,11 +120,144 @@ export function Assistant() {
     if (!value || ask.isPending) return;
     setTurns((prev) => [...prev, { id: nextId++, role: 'user', text: value }]);
     setText('');
+    setVoiceError('');
     ask.mutate(value, {
-      onSuccess: (data) => setTurns((prev) => [...prev, { id: nextId++, role: 'assistant', text: data.answer }]),
+      onSuccess: (data) =>
+        setTurns((prev) => [...prev, { id: nextId++, role: 'assistant', text: data.answer, card: data.card }]),
       onError: () => setTurns((prev) => [...prev, { id: nextId++, role: 'assistant', text: FAILED }]),
     });
   };
+
+  const handleVoiceStart = () => {
+    if (!SpeechRecognitionCtor || ask.isPending) {
+      setVoiceError('Voice input is not supported in this browser.');
+      return;
+    }
+    setVoiceError('');
+    transcriptRef.current = '';
+    submittedRef.current = false;
+    stopVoice(true);
+    try {
+      const rec = new SpeechRecognitionCtor();
+      rec.lang = 'en-IN';
+      rec.interimResults = true;
+      rec.continuous = false;
+      rec.onresult = (e) => {
+        let combined = '';
+        let hasFinal = false;
+        for (let i = 0; i < e.results.length; i += 1) {
+          const item = e.results[i];
+          combined += item[0]?.transcript ?? '';
+          if (item.isFinal) hasFinal = true;
+        }
+        const cleaned = combined.trim();
+        transcriptRef.current = cleaned;
+        setText(cleaned);
+        if (hasFinal && cleaned && !submittedRef.current) {
+          submittedRef.current = true;
+          stopVoice(false);
+          send(cleaned);
+        }
+      };
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          setVoiceError('Microphone access denied. Allow microphone permission in your browser settings.');
+        } else if (e.error === 'service-not-allowed') {
+          setVoiceError('Speech recognition service is blocked by this browser. Try Chrome or Edge.');
+        } else if (e.error === 'audio-capture') {
+          setVoiceError('No microphone detected on this device.');
+        } else if (e.error === 'no-speech') {
+          setVoiceError('No speech detected. Tap the mic and speak clearly.');
+        } else if (e.error === 'network') {
+          setVoiceError('Speech recognition needs an internet connection. Check your network and try again.');
+        } else if (e.error !== 'aborted') {
+          setVoiceError(`Voice capture failed (${e.error}). Please try again.`);
+        }
+        stopVoice(true);
+      };
+      rec.onend = () => {
+        recRef.current = null;
+        setListening(false);
+        const pending = transcriptRef.current.trim();
+        if (pending && !submittedRef.current) {
+          submittedRef.current = true;
+          send(pending);
+        } else if (!pending && !submittedRef.current) {
+          setVoiceError('No sound detected. Tap the mic and speak clearly.');
+        }
+      };
+      recRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setVoiceError('Could not start voice capture. Please try again.');
+      stopVoice(true);
+    }
+  };
+
+  const handleRecorderCommit = () => {
+    const pending = transcriptRef.current.trim();
+    stopVoice(false);
+    if (pending && !submittedRef.current) {
+      submittedRef.current = true;
+      send(pending);
+    } else if (!pending && !submittedRef.current) {
+      submittedRef.current = true;
+      setVoiceError('No sound detected. Tap the mic and speak clearly.');
+    }
+  };
+
+  const handleRecorderDiscard = () => {
+    transcriptRef.current = '';
+    submittedRef.current = true;
+    setText('');
+    setVoiceError('');
+    stopVoice(true);
+  };
+
+  const handleRecorderError = (reason: 'denied' | 'unavailable') => {
+    if (reason === 'denied') {
+      setMicPermission('denied');
+      setVoiceError('Microphone access denied. Allow microphone permission in your browser settings.');
+    } else {
+      setVoiceError('No microphone detected on this device.');
+    }
+    stopVoice(true);
+  };
+
+  const confirmMicPermission = async () => {
+    setMicDialogOpen(false);
+    setVoiceError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setVoiceError('Microphone is not supported in this browser.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      setMicPermission('granted');
+      // Wait briefly so the OS releases the mic before SpeechRecognition opens it.
+      window.setTimeout(() => handleVoiceStart(), 150);
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setMicPermission('denied');
+        setVoiceError('Microphone access denied. Allow microphone permission in your browser settings.');
+      } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setVoiceError('No microphone detected on this device.');
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setVoiceError('Microphone is busy in another app. Close it and try again.');
+      } else {
+        setVoiceError(`Could not access microphone${name ? ` (${name})` : ''}. Please try again.`);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!open && listening) stopVoice(true);
+  }, [open, listening]);
+
+  useEffect(() => () => stopVoice(true), []);
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -123,11 +304,11 @@ export function Assistant() {
     <>
       {open && (
         <section
-          className="fixed bottom-3 right-3 z-[80] flex w-[min(380px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_18px_50px_rgba(16,24,40,0.22)] sm:bottom-20 sm:right-4"
+          className="fixed inset-0 z-[95] flex h-[100dvh] w-full flex-col overflow-hidden bg-white shadow-[0_18px_50px_rgba(16,24,40,0.22)] sm:inset-auto sm:bottom-20 sm:right-4 sm:h-[540px] sm:max-h-[calc(100vh-6rem)] sm:w-[380px] sm:rounded-2xl sm:border sm:border-line"
           role="dialog"
           aria-label="Krikbuzz assistant"
         >
-          <header className="flex items-center gap-2.5 border-b border-line bg-[#f7faf8] px-3.5 py-3">
+          <header className="flex shrink-0 items-center gap-2.5 border-b border-line bg-[#f7faf8] px-3.5 py-3">
             <span className="grid size-8 place-items-center rounded-lg bg-brand text-white" aria-hidden="true">
               <Zap size={16} />
             </span>
@@ -138,6 +319,20 @@ export function Assistant() {
                 {ask.isPending ? 'Typing' : 'Online'}
               </p>
             </div>
+            {turns.length > 1 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setTurns([{ id: 0, role: 'assistant', text: GREETING }]);
+                  setVoiceError('');
+                }}
+                className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-red-50 hover:text-red-600"
+                aria-label="Clear chat"
+                title="Clear chat"
+              >
+                <Trash2 size={15} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setOpen(false)}
@@ -153,19 +348,20 @@ export function Assistant() {
             role="log"
             aria-live="polite"
             aria-label="Assistant conversation"
-            className="flex max-h-[320px] min-h-[180px] flex-col gap-2 overflow-y-auto px-3.5 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3.5 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {turns.map((turn) => (
-              <p
+              <div
                 key={turn.id}
-                className={`max-w-[86%] whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[0.82rem] leading-relaxed ${
+                className={`whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-[0.82rem] leading-relaxed ${
                   turn.role === 'user'
-                    ? 'self-end rounded-br-md bg-brand text-white'
-                    : 'self-start rounded-bl-md bg-[#f1f4f2] text-ink'
+                    ? 'max-w-[86%] self-end rounded-br-md bg-brand text-white'
+                    : `${turn.card ? 'w-[92%]' : 'max-w-[86%]'} self-start rounded-bl-md bg-[#f1f4f2] text-ink`
                 }`}
               >
-                {turn.text}
-              </p>
+                <p>{turn.text}</p>
+                {turn.card && <AssistantCardView card={turn.card} />}
+              </div>
             ))}
             {ask.isPending && (
               <span className="inline-flex items-center self-start rounded-2xl rounded-bl-md bg-[#f1f4f2] px-3 py-2">
@@ -189,42 +385,105 @@ export function Assistant() {
           </div>
 
           <form onSubmit={submit} className="border-t border-line p-2.5">
-            <div className="flex items-end gap-1.5 rounded-xl border border-line-strong bg-[#fafcfb] p-1.5 focus-within:border-brand">
+            <div className="relative flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-strong bg-[#fafcfb] p-1.5 focus-within:border-brand">
               <label htmlFor="assistant-input" className="sr-only">Your question</label>
-              <textarea
-                id="assistant-input"
-                rows={1}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={onKeyDown}
-                maxLength={500}
-                placeholder="Ask about Krikbuzz…"
-                className="max-h-24 min-h-9 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[0.85rem] text-ink outline-none placeholder:text-[#9aa3a0]"
-              />
-              {SpeechRecognitionCtor && (
+              {!listening && (
+                <textarea
+                  id="assistant-input"
+                  rows={1}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={onKeyDown}
+                  maxLength={500}
+                  placeholder="Ask about Krikbuzz…"
+                  className="max-h-24 min-h-8 flex-1 resize-none bg-transparent px-1.5 py-1 text-[0.85rem] text-ink outline-none placeholder:text-[#9aa3a0]"
+                />
+              )}
+              {SpeechRecognitionCtor &&
+                (micPermission === 'granted' ? (
+                  <AiRecorder
+                    active={listening}
+                    disabled={ask.isPending}
+                    size={36}
+                    accent="#009270"
+                    maxDuration={60}
+                    onStart={handleVoiceStart}
+                    onCommit={handleRecorderCommit}
+                    onDiscard={handleRecorderDiscard}
+                    onError={handleRecorderError}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    disabled={ask.isPending}
+                    onClick={() => setMicDialogOpen(true)}
+                    aria-label="Ask by voice"
+                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-[#eef2f0] text-[#2b3a34] transition-colors hover:bg-brand-soft hover:text-brand-dark disabled:opacity-50"
+                  >
+                    <Mic size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                ))}
+              {!listening && (
                 <button
-                  type="button"
-                  onClick={startVoice}
-                  disabled={ask.isPending || listening}
-                  aria-label={listening ? 'Listening for voice question' : 'Ask by voice'}
-                  title={listening ? 'Listening…' : 'Ask by voice'}
-                  className={`grid size-8 shrink-0 place-items-center rounded-lg transition-colors ${
-                    listening ? 'bg-red-500 text-white animate-pulse' : 'bg-[#eef2f0] text-ink hover:bg-brand-soft hover:text-brand-dark'
-                  }`}
+                  type="submit"
+                  disabled={ask.isPending || text.trim().length === 0}
+                  aria-label="Send question"
+                  className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
                 >
-                  {listening ? <MicOff size={15} aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}
+                  <ArrowUp size={16} aria-hidden="true" />
                 </button>
               )}
-              <button
-                type="submit"
-                disabled={ask.isPending || text.trim().length === 0}
-                aria-label="Send question"
-                className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400"
-              >
-                <ArrowUp size={16} aria-hidden="true" />
-              </button>
             </div>
+            {voiceError && (
+              <p role="alert" className="mt-1.5 px-1 text-[0.72rem] font-medium text-red-600">
+                {voiceError}
+              </p>
+            )}
           </form>
+
+          {micDialogOpen && (
+            <div
+              className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="mic-modal-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setMicDialogOpen(false);
+              }}
+            >
+              <div className="w-full max-w-[300px] rounded-2xl border border-line bg-white p-5 text-ink shadow-[0_20px_50px_rgba(0,0,0,0.22)]">
+                <div className="flex items-start gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand" aria-hidden="true">
+                    <Mic size={19} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 id="mic-modal-title" className="text-[0.95rem] font-extrabold text-ink">
+                      Enable Voice Questions
+                    </h3>
+                    <p className="mt-1 text-[0.78rem] leading-relaxed text-muted">
+                      Allow microphone access so you can speak your questions directly to KRIQ. Your browser will ask once to confirm.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setMicDialogOpen(false)}
+                    className="min-h-9 rounded-lg border border-line-strong px-3.5 text-[0.8rem] font-bold text-ink transition-colors hover:bg-[#f4f6f5]"
+                  >
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void confirmMicPermission()}
+                    className="min-h-9 rounded-lg bg-brand px-3.5 text-[0.8rem] font-bold text-white transition-colors hover:bg-brand-dark"
+                  >
+                    Allow mic
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </section>
       )}
 

@@ -2,7 +2,7 @@
 
 A real-time, mobile-first cricket match centre with AI commentary, grounded match Q&A, over predictions, fan chat moderation, a dedicated encrypted Admin Console, WebSocket replay for lossless reconnects, and feature-organized test suites.
 
-> **Always-live demo match:** `Royal Challengers Bengaluru` vs `Kolkata Knight Riders` (`matchId: "demo"`), looping forever with **2-min full-screen victory celebration → 1-min announcement → Toss decision → 4-min wait → First ball**.
+> **Always-live 8-team T20 Champions Cup tournament:** Starts from Match 1 (`Group A` & `Group B` round-robin → `Semi-Finals` → `3rd Place` → `Grand Final`) on `matchId: "demo"`, with **2-min full-screen victory celebration → 1-min announcement → Toss decision → 4-min wait → First ball**. Includes shareable **`/past/:fixtureId`** full match replays, **`/settings`** (encrypted profile/password updates), and **`/reset-password`** (Brevo SMTP 1-minute 6-digit OTP with `<CodeSlots />`).
 
 ---
 
@@ -39,7 +39,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k
 
 ```powershell
 cd test
-npm run test:unit          # Server Vitest unit tests (24 tests)
+npm run test:unit          # Server Vitest unit tests (10 files, 36 tests)
 npm run test:auth          # Signup, login, logout, duplicate 409, admin birthday RBAC
 npm run test:live-feed     # Health, matches, balls pagination, metrics
 npm run test:predictions   # Leaderboard, auth required, invalid bucket 400
@@ -111,3 +111,29 @@ npm run dev
 - `POST /api/matches/:id/ask` · `GET /api/matches/:id/summaries`
 - `POST /api/matches/:id/simulate` (admin only)
 - `/api/admin/*` (encrypted with `ADMIN_PAYLOAD_KEY`): `login`, `overview`, `users`, `users/:id/block`, `predictions`, `chat`, `chat/:id/delete`, `simulate`
+
+
+---
+
+## Hackathon Contract & Requirements Checklist
+
+### Required Contract
+- `GET /api/health` → `{ "status": "ok" }`
+- `POST /api/auth/signup` & `POST /api/auth/login` → `{ "token": "...", "user": {...} }` (Bearer JWT; supports AES-256-GCM encrypted & plain JSON)
+- `GET /api/matches` & `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }` (ascending sequence order)
+- `WebSocket /ws?matchId=<id>&since=<seq>` → JSON messages with `"type": "ball"` and strictly increasing integer `"seq"`
+- `POST /api/matches/:id/predictions` `{ innings, over, bucket }` (`0-5`, `6-10`, `11+`)
+- `GET /api/matches/:id/leaderboard`, `POST /api/matches/:id/chat`, `POST /api/matches/:id/ask` → `{ "answer": "..." }`
+- `POST /api/matches/:id/simulate` (admin-only: `401` / `403` enforced)
+
+### Core Requirements (M1–M7), Scale & Bonus
+- **M1 Auth & roles:** Strong password policy, encrypted auth endpoints, Redis-backed rate limit, Brevo SMTP alerts + 1-min 6-digit OTP reset, RBAC
+- **M2 Live feed & data model:** Pure cricket engine & scorecard, legal-ball overs, RR, full 8-team 16-match T20 tournament + `/past/:fixtureId`
+- **M3 Realtime & replay:** 50-client WS load test passed locally (`median 2 ms, worst 3 ms`, 39 drops/reconnects, **0 lost/duplicates**)
+- **M4 Predictions & leaderboard:** Over locking, 1 prediction per fan per over, `10 / 3 / 0` scoring, `This Match` / `All Time` scope
+- **M5 Fan chat:** Realtime WS chat, 5 msg / 10s rate limit (`429`), AI moderation (`422`), HTML stripped, blocked-user cleanup
+- **M6 AI:** Non-blocking per-ball commentary, fact-only Q&A, `safeRewrite()` numeric guardrail, 3-fail / 30s circuit breaker
+- **M7 Product quality:** Mobile-first UI, skeletons, empty/error states, VAPT headers, code splitting (`client` entry `238 kB` / `75 kB` gzip)
+- **G1 Redis pub/sub:** `RedisBus` ready for multi-instance fan-out when `REDIS_URL` is configured
+- **G2 AI innings summary:** Top Batter/Bowler on innings 1 + single `Player of the Match (MVP)` Match Summary after innings 2
+- **Bonus:** Browser push notifications (`BellToggle` + `Notification` API), hardened offline PWA scorecard (`sw.js`), and **Voice "Ask the match"** (`SpeechRecognition` `en-IN` with auto-submit & toggle-stop)
