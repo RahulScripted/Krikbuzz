@@ -1,0 +1,17 @@
+name: Keep Render Backend Warm
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Ping /api/health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Wake Render backend
+        run: |
+          status=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 45 "https://krikbuzz-server-kmhn.onrender.com/api/health")
+          echo "Health status: $status"
+          test "$status" -eq 200
