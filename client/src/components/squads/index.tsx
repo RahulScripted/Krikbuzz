@@ -180,7 +180,10 @@ export function Squads({ view }: { view: MatchView }) {
                 className="flex items-center gap-2.5 px-3 py-3 text-white"
                 style={{ backgroundImage: `linear-gradient(105deg, ${color}, ${color}cc)` }}
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-sm ring-2 ring-white/80">
+                <span
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full p-1 shadow-sm ring-2 ring-white/80"
+                  style={{ backgroundColor: '#f4f4f5' }}
+                >
                   <TeamBadge name={teamName} size="md" />
                 </span>
                 <h3 className="min-w-0 flex-1 truncate text-[1rem] font-extrabold">{teamName}</h3>
@@ -205,7 +208,7 @@ export function Squads({ view }: { view: MatchView }) {
                     <div key={group} className="border-b border-line last:border-b-0">
                       <p
                         className="flex items-center gap-1.5 px-3 py-1.5 text-[0.8rem] font-bold text-ink"
-                        style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, white)` }}
+                        style={{ backgroundColor: `color-mix(in srgb, ${color} 10%, var(--card))` }}
                       >
                         <Icon className="size-3.5" aria-hidden="true" />
                         {title}
@@ -243,7 +246,7 @@ export function Squads({ view }: { view: MatchView }) {
                 <div className="border-t border-line">
                   <p
                     className="flex items-center gap-1.5 px-3 py-1.5 text-[0.8rem] font-bold text-ink"
-                    style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, white)` }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${color} 10%, var(--card))` }}
                   >
                     <Users className="size-3.5" aria-hidden="true" />
                     Bench
@@ -273,7 +276,7 @@ export function Squads({ view }: { view: MatchView }) {
                 <div className="border-t border-line">
                   <p
                     className="flex items-center gap-1.5 px-3 py-1.5 text-[0.8rem] font-bold text-ink"
-                    style={{ backgroundColor: `color-mix(in srgb, ${color} 8%, white)` }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${color} 10%, var(--card))` }}
                   >
                     <Star className="size-3.5" aria-hidden="true" />
                     Support Staff

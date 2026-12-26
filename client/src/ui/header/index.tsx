@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, PartyPopper } from 'lucide-react';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { setTab, toggleEffects } from '@/store/matchSlice';
@@ -68,6 +69,7 @@ export function Header() {
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <ThemeToggle size="sm" />
           <button
             type="button"
             className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-white/35 px-2 text-[0.78rem] font-bold transition-colors hover:bg-white/20 sm:px-2.5 ${

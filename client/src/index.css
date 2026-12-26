@@ -195,3 +195,277 @@ dialog.player-dialog[open]::backdrop {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Circular View Transition reveal for dark/light mode toggle */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2147483646;
+}
+
+/* Real Dark Mode theme tokens & surface overrides (#111 neutral charcoal) */
+html.dark {
+  color-scheme: dark;
+  --color-page: #0a0a0a;
+  --color-line: #262626;
+  --color-line-strong: #333333;
+  --color-ink: #f5f5f5;
+  --color-muted: #a3a3a3;
+  --color-brand-soft: #0f2922;
+  --color-ticker: #111111;
+  --color-ticker-dark: #0a0a0a;
+  --background: #0a0a0a;
+  --foreground: #f5f5f5;
+  --card: #111111;
+  --card-foreground: #f5f5f5;
+  --muted-foreground: #a3a3a3;
+  --border: #262626;
+  --border-strong: #333333;
+  --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.55);
+}
+
+html.dark body {
+  background-color: #0a0a0a;
+  color: #f5f5f5;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70 {
+  background-color: #111111 !important;
+}
+
+html.dark .bg-\[\#e3e8e5\],
+html.dark .bg-\[\#e3efe9\],
+html.dark .bg-\[\#e5ece9\],
+html.dark .bg-\[\#E6EDEA\],
+html.dark .bg-\[\#e7ece9\],
+html.dark .bg-\[\#e7ecea\],
+html.dark .bg-\[\#e8ebee\],
+html.dark .bg-\[\#e8f0ec\],
+html.dark .bg-\[\#e9f2ef\],
+html.dark .bg-\[\#ecfdf5\],
+html.dark .bg-\[\#edf1ef\],
+html.dark .bg-\[\#eef0f2\],
+html.dark .bg-\[\#eef1ef\],
+html.dark .bg-\[\#eef2ef\],
+html.dark .bg-\[\#eef2f0\],
+html.dark .bg-\[\#eef3f1\],
+html.dark .bg-\[\#EFF4F2\],
+html.dark .bg-\[\#f1f3f2\],
+html.dark .bg-\[\#f1f4f2\],
+html.dark .bg-\[\#f1f3f4\],
+html.dark .bg-\[\#f2f5f3\],
+html.dark .bg-\[\#f3f6f5\],
+html.dark .bg-\[\#f4f6f5\],
+html.dark .bg-\[\#f4f7f5\],
+html.dark .bg-\[\#F4F7F6\],
+html.dark .bg-\[\#f4f8f6\],
+html.dark .bg-\[\#f4fbf8\],
+html.dark .bg-\[\#f6f8f7\],
+html.dark .bg-\[\#f7f9f8\],
+html.dark .bg-\[\#f7faf8\],
+html.dark .bg-\[\#f7faf9\],
+html.dark .bg-\[\#f8faf9\],
+html.dark .bg-\[\#fafbfa\],
+html.dark .bg-\[\#fafafa\],
+html.dark .bg-\[\#fafcfb\],
+html.dark .bg-\[\#fbfcfb\],
+html.dark .bg-\[\#fbfdfc\],
+html.dark .bg-\[\#fcfdfc\],
+html.dark .bg-\[\#fcfdfd\],
+html.dark .bg-\[\#f9f9f9\],
+html.dark .bg-\[\#f9fbfa\],
+html.dark .bg-gray-50,
+html.dark .bg-gray-100,
+html.dark .bg-gray-200 {
+  background-color: #1a1a1a !important;
+}
+
+html.dark .bg-\[\#fff4f3\],
+html.dark .bg-\[\#fff8f7\],
+html.dark .bg-red-50,
+html.dark .bg-red-50\/30 {
+  background-color: #2b1416 !important;
+}
+
+html.dark .border-red-200 {
+  border-color: #5c2328 !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: #2a2010 !important;
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-900 {
+  color: #fbbf24 !important;
+}
+
+html.dark .bg-blue-50 {
+  background-color: #132238 !important;
+}
+
+html.dark .bg-slate-50 {
+  background-color: #1e242b !important;
+}
+
+html.dark .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+html.dark .bg-black\/5 {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+html.dark .text-black\/60 {
+  color: #b8b8b8 !important;
+}
+
+html.dark .text-black\/35 {
+  color: #737373 !important;
+}
+
+html.dark .text-gray-700 {
+  color: #d4d4d4 !important;
+}
+
+html.dark .bg-orange-50 {
+  background-color: #2b1a10 !important;
+}
+
+html.dark .text-orange-900 {
+  color: #fdba74 !important;
+}
+
+html.dark .bg-emerald-100 {
+  background-color: #102a21 !important;
+}
+
+html.dark .border-emerald-200 {
+  border-color: #1f5140 !important;
+}
+
+html.dark .text-emerald-900 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .border-amber-200 {
+  border-color: #5c4318 !important;
+}
+
+html.dark .from-amber-50 {
+  --tw-gradient-from: #2a2010 !important;
+}
+
+html.dark .to-white {
+  --tw-gradient-to: #111111 !important;
+}
+
+html.dark .hover\:bg-red-50:hover {
+  background-color: #36191c !important;
+}
+
+html.dark .text-\[\#1d4ed8\] {
+  color: #60a5fa !important;
+}
+
+html.dark .text-brand-dark {
+  color: #34d399 !important;
+}
+
+html.dark .border-\[\#edf0ee\],
+html.dark .border-\[\#eef2ef\],
+html.dark .border-\[\#f1f3f2\],
+html.dark .border-\[\#f2f4f2\],
+html.dark .border-\[\#f4f6f5\],
+html.dark .border-gray-200,
+html.dark .border-gray-100 {
+  border-color: #262626 !important;
+}
+
+html.dark .comet-dial__value,
+html.dark .comet-dial__unit {
+  color: #f5f5f5 !important;
+}
+
+html.dark .comet-dial__ring g {
+  stroke: #404040;
+}
+
+html.dark footer button,
+html.dark footer a {
+  color: #d4d4d4;
+}
+
+html.dark footer button:hover,
+html.dark footer a:hover {
+  color: #34d399;
+}
+
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-\[\#131a15\],
+html.dark .text-\[\#3c4043\],
+html.dark .text-\[\#0E1A17\],
+html.dark .text-\[\#1f2933\],
+html.dark .text-\[\#2b3a34\],
+html.dark .text-\[\#09241b\],
+html.dark .text-\[\#164e3d\],
+html.dark .text-\[\#1e3a8a\],
+html.dark .text-\[\#2b0c0c\] {
+  color: #f5f5f5 !important;
+}
+
+html.dark .text-\[\#00694E\] {
+  color: #34d399 !important;
+}
+
+html.dark .text-gray-600,
+html.dark .text-gray-500 {
+  color: #a3a3a3 !important;
+}
+
+html.dark input,
+html.dark textarea,
+html.dark select {
+  background-color: #111111;
+  color: #f5f5f5;
+  border-color: #333333;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #737373;
+}
+
+html.dark dialog {
+  background-color: #111111;
+  color: #f5f5f5;
+}
+
+html.dark .hover\:bg-\[\#fafbfa\]:hover,
+html.dark .hover\:bg-\[\#f4f6f5\]:hover,
+html.dark .hover\:bg-\[\#f4f8f6\]:hover,
+html.dark .hover\:bg-\[\#f7f9f8\]:hover,
+html.dark .hover\:bg-gray-50:hover,
+html.dark .hover\:bg-gray-100:hover {
+  background-color: #222222 !important;
+}
+
+html.dark .hover\:bg-white\/60:hover {
+  background-color: rgba(34, 34, 34, 0.85) !important;
+}
+
+html.dark .shadow-card {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}

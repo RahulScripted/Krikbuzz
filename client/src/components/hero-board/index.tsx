@@ -219,7 +219,7 @@ export function HeroBoard({ view, derived }: Props) {
                   unit="km/h"
                   label={`Bowling speed ${ballSpeed} km/h`}
                   accent={dialAccent}
-                  ink="#1f2937"
+                  ink="var(--color-ink)"
                   size={96}
                   sweep={260}
                   thickness={6}
