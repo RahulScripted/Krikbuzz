@@ -17,7 +17,6 @@ Krikbuzz/
 ├── render.yaml                    # 4-service Render blueprint (redis, api, client, admin)
 ├── ARCHITECTURE.md                # System design, scaling to 100k fans & trade-offs
 ├── FOLDER-STRUCTURE.md            # Root index (this file)
-├── READINESS.md                   # Rubric score, test output & walkthrough notes
 ├── README.md                      # Project overview, setup & contract guide
 ├── docs/                          # Standalone architecture & flow SVG diagrams
 │   ├── ai-grounding-flow.svg

@@ -36,7 +36,6 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k
 | [`docker-compose.yml`](./docker-compose.yml) | Full stack (Postgres 16, Redis 7, server, client, admin) with hardened Nginx |
 | [`render.yaml`](./render.yaml) | 4-service Render blueprint (`krikbuzz-redis`, `krikbuzz-live`, `krikbuzz-client`, `krikbuzz-admin`) |
 | [`.github/workflows/`](./.github/workflows) | Node 24 CI (`ci.yml`) + manual post-deploy Playwright E2E (`e2e-post-deploy.yml`) |
-| [`READINESS.md`](./READINESS.md) | Honest rubric score and verification checklist |
 
 ---
 
@@ -141,4 +140,27 @@ npm run dev
 - **M7 Product quality:** Mobile-first UI, skeletons, empty/error states, VAPT headers, code splitting (`client` entry `238 kB` / `75 kB` gzip)
 - **G1 Redis pub/sub:** `RedisBus` ready for multi-instance fan-out when `REDIS_URL` is configured
 - **G2 AI innings summary:** Top Batter/Bowler on innings 1 + single `Player of the Match (MVP)` Match Summary after innings 2
-- **Bonus:** Browser push notifications (`BellToggle` + `Notification` API), hardened offline PWA scorecard (`sw.js`), and **Voice "Ask the match"** (`SpeechRecognition` `en-IN` with auto-submit & toggle-stop)
+- **Browser push notifications (`BellToggle` + `Notification` API), hardened offline PWA scorecard (`sw.js` + `offline.html` + `OfflineOverlay`), and Voice "Ask the match" (`<AiRecorder />` + `SpeechRecognition` `en-IN`).**
+
+---
+
+## Test Logins & Feature Status
+
+- **Fan Account:** Sign up with any email directly on `https://krikbuzz-client.onrender.com` (role defaults to `fan`; public signup blocks `ADMIN_EMAIL`).
+- **Admin Console:** Sign in at `https://krikbuzz-admin.onrender.com` using the seeded `ADMIN_EMAIL` / `ADMIN_PASSWORD` configured in the server environment (never hardcoded in the repository).
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Auth, RBAC, OTP Reset & Rate Limiting | Live | `bcrypt`, JWT, `fan`/`admin`, 1-min 6-digit OTP via Brevo SMTP |
+| Live Scoreboard, Simulator & 8-Team Tournament | Live | `demo` match, `<= 2.5s` balls, DRS 3-stage review, Past Tournaments podium |
+| WebSocket Fan-Out & Lossless Replay | Live | Verified 50 clients on Render (`19 ms` worst, 33 drops / 0 lost) |
+| Predictions, Polls & Leaderboard | Live | Over locking, `10/3/0` scoring, WS-triggered refresh |
+| Moderated Fan Chat | Live | `429` (5 msgs / 10s), `422` AI + regex moderation, HTML stripping |
+| AI Commentary, Grounded `KRIQ` Q&A & Voice | Live | Numeric/event/prompt-injection guards, 3-fail/30s circuit breaker |
+| Admin Console & 7-Check Diagnostics | Live | Encrypted `/api/admin/*`, pagination, block/delete, simulator controls |
+| Offline PWA & Push Notifications | Live | `sw.js`, `offline.html`, `OfflineOverlay`, wicket/six/four browser alerts |
+
+## AI Usage Log
+
+- **Runtime AI inside the app (`server/src/social/gemini.ts`):** Uses Gemini / Groq for non-blocking per-ball commentary rephrasing, grounded `KRIQ` match Q&A, innings summaries, and chat moderation. All outputs pass deterministic guardrails (`safeRewrite()`, `numbersGrounded()`, `eventWordsSafe()`, prompt-leak/injection filters) with a 3-fail / 30s circuit breaker and Postgres-backed local fallbacks.
+- **Development assistance:** Used AI coding tools to accelerate UI boilerplate, SVG diagrams, Playwright test scaffolding, and security/performance audits. All architecture, code paths, migrations, and live deployments were reviewed, tested, and verified by the author.
