@@ -432,11 +432,6 @@ export function LoginPage() {
                   />
                   Remember Me
                 </label>
-                {!signup && (
-                  <a className={`${linkBtn} whitespace-nowrap`} href="mailto:hello@krikbuzz.live?subject=Password%20reset">
-                    Forgotten password
-                  </a>
-                )}
               </div>
 
               {failure && (
