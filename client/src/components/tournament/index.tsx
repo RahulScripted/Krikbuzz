@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -15,6 +15,7 @@ import { TeamBadge } from '@/ui/team-badge';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { openPastMatch } from '@/store/matchSlice';
 import { PastMatchDetail } from './PastMatchDetail';
+import { PastTournamentsSection } from './PastTournamentsSection';
 
 const CHAMPION_CELEBRATION_MS = 120_000;
 
@@ -124,6 +125,17 @@ export function Tournament({
     () => fixtures.filter((f) => f.stage === 'group'),
     [fixtures],
   );
+  const fixturesScrollRef = useRef<HTMLDivElement>(null);
+  const liveFixtureRef = useRef<HTMLDivElement>(null);
+  const liveFixtureId = groupFixtures.find((f) => f.status === 'live')?.id ?? null;
+
+  useEffect(() => {
+    const container = fixturesScrollRef.current;
+    const card = liveFixtureRef.current;
+    if (!container || !card) return;
+    const left = card.offsetLeft - container.offsetLeft - (container.clientWidth - card.clientWidth) / 2;
+    container.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, [liveFixtureId]);
 
   const thirdPlaceMatch = useMemo(() => toBracketMatch(15), [fixtures, teamByName]);
 
@@ -288,9 +300,17 @@ export function Tournament({
               <div className="mb-3">
                 <h3 className="text-sm font-extrabold text-ink">Group Stage Fixtures (Matches 1–12)</h3>
               </div>
-              <div className="flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div ref={fixturesScrollRef} className="relative flex gap-2.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {groupFixtures.map((m) => (
-                  <div key={m.id} className="w-[210px] shrink-0 rounded-xl border border-line bg-[#fbfcfb] p-3 text-xs">
+                  <div
+                    key={m.id}
+                    ref={m.status === 'live' ? liveFixtureRef : undefined}
+                    className={`w-[210px] shrink-0 rounded-xl border p-3 text-xs ${
+                      m.status === 'live'
+                        ? 'border-red-200 bg-red-50/30 shadow-xs'
+                        : 'border-line bg-[#fbfcfb]'
+                    }`}
+                  >
                     <div className="mb-1.5 flex items-center justify-between gap-2">
                       <span className="truncate font-bold text-muted">{m.label}</span>
                       <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold ${m.status === 'completed' ? 'bg-brand-soft text-brand-dark' : m.status === 'live' ? 'bg-red-50 text-danger' : 'bg-[#eef1ef] text-muted'}`}>
@@ -433,6 +453,8 @@ export function Tournament({
           )}
         </section>
       )}
+
+      <PastTournamentsSection />
 
       {/* Full-Screen Champion Celebration + LeaderboardCard (ONLY shown after tournament ends) */}
       {showChampion && champion && typeof document !== 'undefined' && createPortal(

@@ -2,7 +2,7 @@ import type { Ball, ChatMessageView } from '@/types/api';
 import type { BatterIntroMessage, OverIntroMessage } from '@/types/messages';
 
 export type Connection = 'connecting' | 'live' | 'reconnecting';
-export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss';
+export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss' | 'drs';
 
 export interface TossMessage {
   cycle: number;
@@ -32,6 +32,7 @@ interface Options {
   onCommentary?: (message: { seq: number; text: string }) => void;
   onOverIntro?: (message: OverIntroMessage) => void;
   onBatterIntro?: (message: BatterIntroMessage) => void;
+  onLeaderboard?: () => void;
   url?: string;
 }
 
@@ -78,7 +79,11 @@ export class LiveFeed {
     ws.onmessage = (e) => {
       if (ws !== this.ws) return;
       this.watchSilence();
-      this.receive(JSON.parse(String(e.data)));
+      try {
+        this.receive(JSON.parse(String(e.data)));
+      } catch {
+        // Ignore malformed non-JSON frames from intermediaries.
+      }
     };
     ws.onclose = () => {
       if (ws === this.ws) this.retry();
@@ -125,6 +130,10 @@ export class LiveFeed {
     }
     if (msg.type === 'batterIntro') {
       this.o.onBatterIntro?.(msg as BatterIntroMessage);
+      return;
+    }
+    if (msg.type === 'leaderboard') {
+      this.o.onLeaderboard?.();
       return;
     }
     if (msg.type === 'delay') {

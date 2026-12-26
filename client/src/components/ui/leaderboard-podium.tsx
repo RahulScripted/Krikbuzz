@@ -7,6 +7,8 @@ export interface LeaderboardRanking {
   userName: string;
   rank: number;
   value: number;
+  valueLabel?: string;
+  avatar?: React.ReactNode;
 }
 
 interface LeaderboardPodiumProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -68,14 +70,25 @@ export function LeaderboardPodium({ rankings, className, ...props }: Leaderboard
         return (
           <div key={entry.userId} className="flex min-w-0 flex-col items-center text-center">
             <div className="relative mb-2">
-              <span
-                className={cn(
-                  'grid size-11 place-items-center rounded-full text-[0.78rem] font-extrabold shadow-sm sm:size-12',
-                  style.ring,
-                )}
-              >
-                {initials(entry.userName)}
-              </span>
+              {entry.avatar ? (
+                <span
+                  className={cn(
+                    'grid size-12 place-items-center rounded-full p-1.5 shadow-sm sm:size-14',
+                    style.ring,
+                  )}
+                >
+                  {entry.avatar}
+                </span>
+              ) : (
+                <span
+                  className={cn(
+                    'grid size-11 place-items-center rounded-full text-[0.78rem] font-extrabold shadow-sm sm:size-12',
+                    style.ring,
+                  )}
+                >
+                  {initials(entry.userName)}
+                </span>
+              )}
               <span
                 className={cn(
                   'absolute -bottom-1 -right-1 grid size-5 place-items-center rounded-full text-[0.65rem] font-black shadow',
@@ -88,7 +101,7 @@ export function LeaderboardPodium({ rankings, className, ...props }: Leaderboard
             </div>
             <p className="w-full truncate text-[0.78rem] font-bold text-ink">{entry.userName}</p>
             <p className="mb-1.5 text-[0.74rem] font-extrabold tabular-nums text-brand-dark">
-              {entry.value.toLocaleString()} pts
+              {entry.valueLabel ?? `${entry.value.toLocaleString()} pts`}
             </p>
             <div
               className={cn(

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { LiveFeed } from '@/lib/feed';
 import { ApiError, api } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -7,6 +8,7 @@ import { useMatchQuery } from './useQueries';
 
 export function useMatch(matchId: string) {
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
   const view = useAppSelector((s) => s.match.view);
   const connection = useAppSelector((s) => s.match.connection);
   const paused = useAppSelector((s) => s.match.paused);
@@ -58,6 +60,9 @@ export function useMatch(matchId: string) {
       onCommentary: (message) => dispatch(addCommentary(message)),
       onOverIntro: (message) => dispatch(setOverIntro(message)),
       onBatterIntro: (message) => dispatch(setBatterIntro(message)),
+      onLeaderboard: () => {
+        void queryClient.invalidateQueries({ queryKey: ['leaderboard'] });
+      },
     });
 
     const wake = () => {

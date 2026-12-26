@@ -80,6 +80,30 @@ describe('security hardening & headers', () => {
       .get('/api/admin/overview')
       .set('Authorization', `Bearer ${fanToken}`);
     expect(nonAdmin.status).toBe(403);
+
+    const diagNoAuth = await request(app).post('/api/admin/diagnostics');
+    expect(diagNoAuth.status).toBe(401);
+
+    const diagNonAdmin = await request(app)
+      .post('/api/admin/diagnostics')
+      .set('Authorization', `Bearer ${fanToken}`);
+    expect(diagNonAdmin.status).toBe(403);
+  });
+
+  it('allows admins to run POST /api/admin/diagnostics without leaking secrets', async () => {
+    const app = makeApp('test');
+    const adminToken = signToken(
+      { id: 'admin-1', email: 'admin@example.com', name: 'Admin', role: 'admin' },
+      JWT_SECRET,
+    );
+    const res = await request(app)
+      .post('/api/admin/diagnostics')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({});
+    expect(res.status).toBe(200);
+    expect(res.body.summary.total).toBe(7);
+    expect(Array.isArray(res.body.checks)).toBe(true);
+    expect(JSON.stringify(res.body)).not.toContain(JWT_SECRET);
   });
 
   it('encrypts and decrypts AES-256-GCM auth payloads and rejects tampering or wrong keys', () => {

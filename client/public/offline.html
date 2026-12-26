@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — Krikbuzz Live</title>
+    <style>
+      :root {
+        --brand: #009270;
+        --brand-dark: #007559;
+        --bg: #f1f4f2;
+        --card: #ffffff;
+        --ink: #10201a;
+        --muted: #5a6a64;
+        --line: #dde5e1;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 2rem 1.75rem;
+        text-align: center;
+        box-shadow: 0 12px 36px rgba(16, 32, 26, 0.08);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.3rem 0.75rem;
+        border-radius: 999px;
+        background: #fef3c7;
+        color: #92400e;
+        font-size: 0.72rem;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #d97706;
+      }
+      h1 {
+        margin: 1rem 0 0.5rem;
+        font-size: 1.35rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0;
+        font-size: 0.9rem;
+        line-height: 1.55;
+        color: var(--muted);
+      }
+      .note {
+        margin-top: 1rem;
+        padding: 0.75rem 0.9rem;
+        border-radius: 12px;
+        background: #f4fbf8;
+        border: 1px solid #d4ebe1;
+        color: #164e3d;
+        font-size: 0.8rem;
+        text-align: left;
+      }
+      .actions {
+        margin-top: 1.4rem;
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+      }
+      button, a {
+        appearance: none;
+        border: 0;
+        border-radius: 10px;
+        padding: 0.65rem 1.15rem;
+        font-size: 0.85rem;
+        font-weight: 700;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .primary {
+        background: var(--brand);
+        color: #fff;
+      }
+      .primary:hover { background: var(--brand-dark); }
+      .secondary {
+        background: #fff;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <span class="badge"><span class="dot"></span> Offline</span>
+      <h1>You're offline right now</h1>
+      <p>
+        We don't fabricate or guess live cricket scores without a server connection. Your last synced scorecard is safely cached in the app.
+      </p>
+      <div class="note">
+        <strong>Zero missed balls:</strong> As soon as your connection returns, Krikbuzz automatically reconnects and replays every missed delivery in order using sequence numbers.
+      </div>
+      <div class="actions">
+        <button class="primary" onclick="location.reload()">Try again</button>
+        <a class="secondary" href="/">Cached match</a>
+      </div>
+    </main>
+    <script>
+      window.addEventListener('online', () => location.reload());
+    </script>
+  </body>
+</html>

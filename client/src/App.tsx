@@ -10,6 +10,7 @@ import { MatchCentrePage } from '@/pages/match-centre';
 import { NotFoundPage } from '@/pages/not-found';
 import { ResetPasswordPage } from '@/pages/reset-password';
 import { ServerErrorPage } from '@/pages/server-error';
+import { OfflineOverlay } from '@/ui/offline-overlay';
 import { SettingsPage } from '@/pages/settings';
 import { DEFAULT_MATCH_ID } from '@/routes/pages';
 import { useAppSelector } from '@/store/hooks';
@@ -153,6 +154,7 @@ export function App() {
             </Routes>
             <ErrorBoundary><Footer /></ErrorBoundary>
             <Assistant />
+            <OfflineOverlay />
           </div>
         </PlayerProfileProvider>
         </WarmTooltipGroup>

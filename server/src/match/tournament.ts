@@ -414,6 +414,39 @@ export async function completeAndAdvanceFixture(
   const latest = (await db.query<FixtureRow>('SELECT * FROM tournament_fixtures ORDER BY id ASC')).rows.map(toFixture);
   const next = latest.find((f) => f.status === 'upcoming' && f.teamA && f.teamB);
   if (!next) {
+    // Archive finished tournament season before resetting for the next season.
+    const finalMatch = latest.find((f) => f.id === 16);
+    const thirdMatch = latest.find((f) => f.id === 15);
+    const champion = finalMatch?.winner ?? null;
+    const runnerUp =
+      finalMatch && champion
+        ? finalMatch.winner === finalMatch.teamA
+          ? finalMatch.teamB
+          : finalMatch.teamA
+        : null;
+    const thirdPlace = thirdMatch?.winner ?? null;
+    if (champion && runnerUp) {
+      const countRes = await db.query<{ count: number }>('SELECT COUNT(*)::int AS count FROM past_tournaments');
+      const seasonNumber = (countRes.rows[0]?.count ?? 0) + 1;
+      const groupA = computeGroupStandings(latest, 'A');
+      const groupB = computeGroupStandings(latest, 'B');
+      await db.query(
+        `INSERT INTO past_tournaments
+           (season_number, champion, runner_up, third_place, mvp_name, mvp_stat, group_a_json, group_b_json, fixtures_json)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb)`,
+        [
+          seasonNumber,
+          champion,
+          runnerUp,
+          thirdPlace,
+          finalMatch?.mvpName ?? null,
+          finalMatch?.mvpStat ?? null,
+          JSON.stringify(groupA),
+          JSON.stringify(groupB),
+          JSON.stringify(latest),
+        ],
+      );
+    }
     // Full tournament finished: restart next season cleanly
     await db.query('DELETE FROM tournament_fixtures');
     await seedTournament(db);
@@ -422,4 +455,60 @@ export async function completeAndAdvanceFixture(
 
   await db.query("UPDATE tournament_fixtures SET status = 'live' WHERE id = $1", [next.id]);
   return { teamA: next.teamA!, teamB: next.teamB! };
+}
+
+export interface PastTournament {
+  id: number;
+  seasonNumber: number;
+  champion: string;
+  runnerUp: string;
+  thirdPlace: string | null;
+  mvpName: string | null;
+  mvpStat: string | null;
+  groupA: GroupStanding[];
+  groupB: GroupStanding[];
+  fixtures: TournamentFixture[];
+  completedAt: string;
+}
+
+/** Returns all archived past tournaments (newest season first). */
+export async function getPastTournaments(db: Db): Promise<{ tournaments: PastTournament[] }> {
+  try {
+    const { rows } = await db.query<{
+      id: string;
+      season_number: number;
+      champion: string;
+      runner_up: string;
+      third_place: string | null;
+      mvp_name: string | null;
+      mvp_stat: string | null;
+      group_a_json: GroupStanding[];
+      group_b_json: GroupStanding[];
+      fixtures_json: TournamentFixture[];
+      completed_at: Date;
+    }>(
+      `SELECT id, season_number, champion, runner_up, third_place, mvp_name, mvp_stat,
+              group_a_json, group_b_json, fixtures_json, completed_at
+       FROM past_tournaments
+       ORDER BY season_number DESC
+       LIMIT 50`,
+    );
+    return {
+      tournaments: rows.map((r) => ({
+        id: Number(r.id),
+        seasonNumber: r.season_number,
+        champion: r.champion,
+        runnerUp: r.runner_up,
+        thirdPlace: r.third_place,
+        mvpName: r.mvp_name,
+        mvpStat: r.mvp_stat,
+        groupA: r.group_a_json ?? [],
+        groupB: r.group_b_json ?? [],
+        fixtures: r.fixtures_json ?? [],
+        completedAt: r.completed_at.toISOString(),
+      })),
+    };
+  } catch {
+    return { tournaments: [] };
+  }
 }

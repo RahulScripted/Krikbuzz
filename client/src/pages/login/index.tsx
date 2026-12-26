@@ -294,7 +294,7 @@ export function LoginPage() {
                     className={input}
                     name="name"
                     type="text"
-                    autoComplete="name"
+                    autoComplete="off"
                     placeholder="Your name"
                     maxLength={50}
                     pattern="[\p{L}\p{M}\p{N} .'-]{2,50}"
@@ -315,7 +315,7 @@ export function LoginPage() {
                   className={input}
                   name="email"
                   type="email"
-                  autoComplete="email"
+                  autoComplete="off"
                   placeholder="email@example.com"
                   value={fields.email}
                   onChange={(e) => setFields((current) => ({ ...current, email: e.target.value }))}
@@ -341,7 +341,7 @@ export function LoginPage() {
                     className={`${input} w-full pr-11`}
                     name="password"
                     type={passwordVisible ? 'text' : 'password'}
-                    autoComplete={signup ? 'new-password' : 'current-password'}
+                    autoComplete="off"
                     placeholder="••••••••••••"
                     value={fields.password}
                     onChange={(e) => setFields((current) => ({ ...current, password: e.target.value }))}

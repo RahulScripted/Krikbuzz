@@ -3,6 +3,8 @@ import { WebSocket } from 'ws';
 const base = (process.argv[2] ?? 'http://localhost:8080').replace(/\/$/, '');
 const FANS = Number(process.argv[3] ?? 50);
 const SECONDS = Number(process.argv[4] ?? 30);
+const RAMP_BATCH = Math.max(1, Number(process.argv[5] ?? 100));
+const RAMP_INTERVAL_MS = 150;
 const MATCH = 'demo';
 const REPLAY = 20; // every fan starts this many balls behind
 
@@ -57,8 +59,15 @@ class Fan {
   }
 }
 
-console.log(`${FANS} fans on ${base} for ${SECONDS}s, each starting ${REPLAY} balls behind (seq ${start})`);
-const fans = Array.from({ length: FANS }, (_, i) => new Fan(i + 1));
+console.log(`${FANS} fans on ${base} for ${SECONDS}s (ramp: ${RAMP_BATCH}/wave every ${RAMP_INTERVAL_MS}ms), each starting ${REPLAY} balls behind (seq ${start})`);
+const fans: Fan[] = [];
+for (let i = 0; i < FANS; i += RAMP_BATCH) {
+  const waveEnd = Math.min(FANS, i + RAMP_BATCH);
+  for (let j = i; j < waveEnd; j += 1) {
+    fans.push(new Fan(j + 1));
+  }
+  if (waveEnd < FANS) await wait(RAMP_INTERVAL_MS);
+}
 const end = Date.now() + SECONDS * 1000;
 while (Date.now() < end) {
   await wait(1000);

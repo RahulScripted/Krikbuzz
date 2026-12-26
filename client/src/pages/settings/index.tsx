@@ -198,7 +198,7 @@ export function SettingsPage() {
                     value={profilePassword}
                     onChange={(e) => setProfilePassword(e.target.value)}
                     required
-                    autoComplete="current-password"
+                    autoComplete="off"
                     className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-11 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
                   />
                   <button
@@ -239,7 +239,7 @@ export function SettingsPage() {
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   required
-                  autoComplete="current-password"
+                  autoComplete="off"
                   className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-11 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
                 />
                 <button
@@ -263,7 +263,7 @@ export function SettingsPage() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
                     minLength={8}
-                    autoComplete="new-password"
+                    autoComplete="off"
                     className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-11 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
                   />
                   <button
@@ -286,7 +286,7 @@ export function SettingsPage() {
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
                     minLength={8}
-                    autoComplete="new-password"
+                    autoComplete="off"
                     className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-11 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
                   />
                   <button

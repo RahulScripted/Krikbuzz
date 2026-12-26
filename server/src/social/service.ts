@@ -5,68 +5,19 @@ import type { MatchService } from '../match/service.js';
 import type { BallMessage } from '../match/messages.js';
 import { getTournamentSnapshot } from '../match/tournament.js';
 import { GeminiAssistant } from './gemini.js';
+import {
+  VENUE_CARD,
+  mentionedTeamNames,
+  topPerformersForMatch,
+  winPredictionForMatch,
+  type AssistantCard,
+} from './assistant-helpers.js';
 import { askIntent, bucketFor, moderate, type Bucket, type ChatMessage } from './rules.js';
+
+export type { AssistantCard };
 
 const RATE_MAX = 5;
 const LEADERBOARD_SIZE = 50;
-
-export type AssistantCard =
-  | {
-      kind: 'venue';
-      stadium: string;
-      city: string;
-      capacity: string;
-      ends: string;
-      series: string;
-      time: string;
-      umpires: string;
-      thirdUmpire: string;
-      referee: string;
-    }
-  | {
-      kind: 'live';
-      teamA: string;
-      teamB: string;
-      battingTeam: string;
-      runs: number;
-      wickets: number;
-      overs: string;
-      target: number | null;
-      result: string | null;
-      venue: string;
-      innings?: Array<{ battingTeam: string; runs: number; wickets: number; overs: string }>;
-    }
-  | {
-      kind: 'past';
-      items: Array<{
-        id: number;
-        label: string;
-        teamA: string;
-        teamB: string;
-        scoreA: string;
-        scoreB: string;
-        winner: string | null;
-        result: string;
-        mvpName: string | null;
-        mvpStat: string | null;
-      }>;
-    }
-  | {
-      kind: 'poll';
-      teamA: string;
-      teamB: string;
-      outcome: { A: number; B: number; total: number; percentA: number; percentB: number };
-      favorite: { A: number; B: number; total: number; percentA: number; percentB: number };
-    }
-  | {
-      kind: 'leaderboard';
-      items: Array<{ rank: number; name: string; points: number; exact: number; scored: number }>;
-    }
-  | {
-      kind: 'standings';
-      groupA: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
-      groupB: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
-    };
 
 export const REFUSAL =
   'I can only answer from this match’s stored ball data. Ask about the score, a batter, a bowler, the last over, the target or the result.';
@@ -409,9 +360,11 @@ export class SocialService {
       matchId ? this.teamVotes(matchId).catch(() => null) : Promise.resolve(null),
       this.nextUpcomingFixture(),
     ]);
-    const performers = matchId ? this.topPerformersText(matchId) : null;
+    const performers = matchId ? topPerformersForMatch(this.matches, matchId) : null;
+    const prediction = matchId ? winPredictionForMatch(this.matches, matchId) : null;
     const facts = [
       live ? `Live match: ${live}` : null,
+      prediction ? `Win prediction: ${prediction}` : null,
       performers ? `Top performers: ${performers}` : null,
       nextFixture ? `Next upcoming match: ${nextFixture}` : null,
       past.text ? `Recent completed matches (latest first): ${past.text}` : null,
@@ -430,38 +383,12 @@ export class SocialService {
       .filter(Boolean)
       .join('\n\n');
 
-    // Match questions naming specific teams (e.g., "match between Kolkata Knight Riders and Rajasthan Royals").
-    const TEAM_ALIASES: Array<[string, string[]]> = [
-      ['Kolkata Knight Riders', ['kkr', 'kolkata', 'knight riders']],
-      ['Rajasthan Royals', ['rr', 'rajasthan', 'royals']],
-      ['Royal Challengers Bengaluru', ['rcb', 'bengaluru', 'bangalore', 'royal challengers']],
-      ['Mumbai Indians', ['mi', 'mumbai', 'indians']],
-      ['Chennai Super Kings', ['csk', 'chennai', 'super kings']],
-      ['Sunrisers Hyderabad', ['srh', 'hyderabad', 'sunrisers']],
-      ['Gujarat Titans', ['gt', 'gujarat', 'titans']],
-      ['Punjab Kings', ['pbks', 'punjab', 'kings']],
-      ['Delhi Capitals', ['dc', 'delhi', 'capitals']],
-      ['Lucknow Super Giants', ['lsg', 'lucknow', 'super giants']],
-    ];
-    const mentionedTeams = TEAM_ALIASES
-      .filter(([, aliases]) => aliases.some((a) => new RegExp(`\\b${a}\\b`, 'i').test(q)))
-      .map(([name]) => name);
+    const mentionedTeams = mentionedTeamNames(question);
 
     let card: AssistantCard | undefined;
     let forcedAnswer: string | undefined;
     if (/venue|stadium|ground|where|location|city|capacity|pitch|umpire|referee|series|schedule/.test(q)) {
-      card = {
-        kind: 'venue',
-        stadium: 'Krikbuzz Arena',
-        city: 'Bengaluru, India',
-        capacity: '45,000',
-        ends: 'Mahanadi River End, Pavilion End',
-        series: 'Krikbuzz Live Championship 2026',
-        time: '7:00 PM IST (1:30 PM GMT)',
-        umpires: 'A. Padmanabhan, V. Sharma',
-        thirdUmpire: 'J. Madanagopal',
-        referee: 'J. Srinath',
-      };
+      card = VENUE_CARD;
     } else if (mentionedTeams.length >= 2 || (/between|vs|versus/.test(q) && mentionedTeams.length >= 1)) {
       const matched = past.items.filter((m) =>
         mentionedTeams.every((team) => m.teamA === team || m.teamB === team),
@@ -528,28 +455,6 @@ export class SocialService {
     }
     const reply = await this.ai.siteAnswer(question, facts || null);
     return { ...reply, ...(card ? { card } : {}) };
-  }
-
-  /** Top batter and top bowler from both innings of the live match. */
-  private topPerformersText(matchId: string): string | null {
-    try {
-      const cards = this.matches.detail(matchId).scorecard ?? [];
-      const allBatters = cards.flatMap((c) => c.batting.map((b) => ({ ...b, team: c.battingTeam })));
-      const allBowlers = cards.flatMap((c) => c.bowling);
-      const topBat = [...allBatters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
-      const topBowl = [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
-      const parts: string[] = [];
-      if (topBat) {
-        const sr = topBat.balls > 0 ? ((topBat.runs / topBat.balls) * 100).toFixed(1) : '0.0';
-        parts.push(`Top Batter: ${topBat.name} (${topBat.team}) — ${topBat.runs} (${topBat.balls}) | ${topBat.fours}x4, ${topBat.sixes}x6 | SR ${sr}`);
-      }
-      if (topBowl) {
-        parts.push(`Top Bowler: ${topBowl.name} — ${topBowl.wickets}/${topBowl.runs} (${topBowl.overs} ov)`);
-      }
-      return parts.length > 0 ? parts.join('\n') : null;
-    } catch {
-      return null;
-    }
   }
 
   /** Next upcoming fixture in the tournament. */

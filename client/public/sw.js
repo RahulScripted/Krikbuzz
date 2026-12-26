@@ -1,6 +1,6 @@
-const SHELL_CACHE = 'krikbuzz-shell-v1';
+const SHELL_CACHE = 'krikbuzz-shell-v3';
 const DATA_CACHE = 'krikbuzz-data-v1';
-const SHELL_ASSETS = ['/', '/index.html', '/logo.svg', '/manifest.webmanifest'];
+const SHELL_ASSETS = ['/', '/index.html', '/offline.html', '/logo.svg', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -49,6 +49,23 @@ self.addEventListener('fetch', (event) => {
 
   // Never fall back to cache-first for any other /api path
   if (url.pathname.startsWith('/api/')) return;
+
+  // Navigation requests: network-first, falling back to cached shell or branded offline page
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          if (res.status >= 502 && res.status <= 504) {
+            return caches.match(request).then((cached) => cached || caches.match('/offline.html') || res);
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(request).then((cached) => cached || caches.match('/offline.html')),
+        ),
+    );
+    return;
+  }
 
   // Cache-first for static shell assets only
   if (url.origin === self.location.origin) {

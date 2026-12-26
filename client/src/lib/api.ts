@@ -106,6 +106,36 @@ export type AssistantCard =
 
 export const api = {
   match: (id: string) => request<MatchDetail>(`/matches/${encodeURIComponent(id)}`),
+  pastTournaments: () => request<{
+    tournaments: Array<{
+      id: number;
+      seasonNumber: number;
+      champion: string;
+      runnerUp: string;
+      thirdPlace: string | null;
+      mvpName: string | null;
+      mvpStat: string | null;
+      completedAt: string;
+      groupA: Array<{ team: { name: string; short: string }; played: number; won: number; lost: number; points: number; nrr: number }>;
+      groupB: Array<{ team: { name: string; short: string }; played: number; won: number; lost: number; points: number; nrr: number }>;
+      fixtures: Array<{
+        id: number;
+        stage: 'group' | 'semi' | 'third' | 'final';
+        label: string;
+        teamA: string | null;
+        teamB: string | null;
+        homeRuns: number | null;
+        homeWickets: number | null;
+        awayRuns: number | null;
+        awayWickets: number | null;
+        winner: string | null;
+        resultText: string | null;
+        mvpName: string | null;
+        mvpStat: string | null;
+        status: 'upcoming' | 'live' | 'completed';
+      }>;
+    }>;
+  }>('/tournament/past'),
   tournament: () => request<{
     teams: Array<{ id: string; name: string; short: string; group: 'A' | 'B'; color: string }>;
     fixtures: Array<{

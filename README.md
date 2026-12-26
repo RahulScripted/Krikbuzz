@@ -17,8 +17,9 @@ A real-time, mobile-first cricket match centre with AI commentary, grounded matc
 | [Match Lifecycle & Toss Flow](./docs/match-lifecycle-flow.svg) | Win → 2m celebration → 1m announcement → Toss → 4m wait → Live play → Timeouts → Innings break |
 | [Auth & Encryption Flow](./docs/auth-encryption-flow.svg) | Separate AES-256-GCM keys, admin signup lock, blocked-user denial, and admin-only birthday check |
 | [AI Grounding & Circuit Breaker Flow](./docs/ai-grounding-flow.svg) | Fact-only Q&A, numeric guardrails, refusal, and 3-failure / 30s circuit breaker |
+| [DRS Camera Review & Past Tournament Flow](./docs/drs-tournament-flow.svg) | 3-stage TV umpire DRS review (`OUT`/`NOT OUT`) and season archiving into `past_tournaments` |
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k-fan scaling analysis.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k-fan scaling analysis, and [FOLDER-STRUCTURE.md](./FOLDER-STRUCTURE.md) for the complete repository layout (each sub-folder also has its own `FOLDER-STRUCTURE.md`).
 
 ---
 
@@ -30,7 +31,11 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k
 | [`server/`](./server) | Express 5 API, `WsHub`, Ball Simulator, PostgreSQL migrations & Redis pub/sub |
 | [`admin/`](./admin) | Dedicated Admin Analytics & Operations Console — React, Vite, TypeScript, Tailwind CSS v4, animated Recharts `DonutChart`, `ClickSpark` |
 | [`test/`](./test) | Feature-organized Playwright suites (`auth`, `live-feed`, `predictions`, `chat`, `ai`, `admin`, `ui`) |
-| [`docs/`](./docs) | Standalone SVG architecture and flow diagrams |
+| [`docs/`](./docs) | Standalone SVG architecture and flow diagrams (6 diagrams) |
+| [`FOLDER-STRUCTURE.md`](./FOLDER-STRUCTURE.md) | Root index linking to per-folder `FOLDER-STRUCTURE.md` docs |
+| [`docker-compose.yml`](./docker-compose.yml) | Full stack (Postgres 16, Redis 7, server, client, admin) with hardened Nginx |
+| [`render.yaml`](./render.yaml) | 4-service Render blueprint (`krikbuzz-redis`, `krikbuzz-live`, `krikbuzz-client`, `krikbuzz-admin`) |
+| [`.github/workflows/`](./.github/workflows) | Node 24 CI (`ci.yml`) + manual post-deploy Playwright E2E (`e2e-post-deploy.yml`) |
 | [`READINESS.md`](./READINESS.md) | Honest rubric score and verification checklist |
 
 ---
@@ -39,7 +44,7 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for walkthrough talking points and 100k
 
 ```powershell
 cd test
-npm run test:unit          # Server Vitest unit tests (10 files, 36 tests)
+npm run test:unit          # Server Vitest unit tests (10 files, 38 tests)
 npm run test:auth          # Signup, login, logout, duplicate 409, admin birthday RBAC
 npm run test:live-feed     # Health, matches, balls pagination, metrics
 npm run test:predictions   # Leaderboard, auth required, invalid bucket 400

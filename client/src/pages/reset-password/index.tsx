@@ -239,7 +239,7 @@ export function ResetPasswordPage() {
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     required
-                    autoComplete="new-password"
+                    autoComplete="off"
                     placeholder="Enter new password"
                     className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-16 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
                   />
@@ -295,7 +295,7 @@ export function ResetPasswordPage() {
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     required
-                    autoComplete="new-password"
+                    autoComplete="off"
                     placeholder="Type it again"
                     className="w-full rounded-xl border border-line-strong bg-white px-3.5 py-2.5 pr-16 text-sm text-ink focus:border-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"
                   />

@@ -6,6 +6,7 @@ import { loadCommentary } from '@/store/matchSlice';
 import { byOver, type MatchView, type OverGroup } from '@/lib/match';
 import { DeliveryRow } from './components/DeliveryRow';
 import { OverStrip } from './components/OverStrip';
+import { DrsReview } from '@/components/drs-review';
 import { InningsBreak } from '@/components/innings-break';
 import { StrategicTimeout } from '@/components/strategic-timeout';
 import { EmptyState } from '@/ui/empty';
@@ -194,6 +195,7 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
             <p className="text-[0.78rem] font-semibold text-muted">{shown.bowler}</p>
           </header>
 
+          <DrsReview view={view} />
           <InningsBreak derived={derived} />
           <StrategicTimeout />
 

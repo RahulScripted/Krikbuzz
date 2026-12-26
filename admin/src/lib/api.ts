@@ -65,6 +65,20 @@ export interface AdminChat {
   createdAt: string;
 }
 
+export interface AdminDiagnosticCheck {
+  name: string;
+  status: 'pass' | 'warn' | 'fail';
+  detail: string;
+  latencyMs?: number;
+}
+
+export interface AdminDiagnostics {
+  ok: boolean;
+  checkedAt: string;
+  summary: { passed: number; warned: number; failed: number; total: number };
+  checks: AdminDiagnosticCheck[];
+}
+
 async function request<T>(path: string, token?: string | null, body?: Record<string, unknown>): Promise<T> {
   const headers: Record<string, string> = {
     'X-Admin-Encrypted': '1',
@@ -84,16 +98,27 @@ async function request<T>(path: string, token?: string | null, body?: Record<str
   return decryptAdminPayload<T>(data);
 }
 
+export interface AdminPagination {
+  limit: number;
+  offset: number;
+  total: number;
+}
+
 export const adminApi = {
   login: (email: string, password: string) =>
     request<{ token: string; user: { id: string; name: string; email: string; role: string } }>('/login', null, { email, password }),
   overview: (token: string) => request<AdminOverview>('/overview', token),
-  users: (token: string) => request<{ users: AdminUser[] }>('/users', token),
+  users: (token: string, limit = 200, offset = 0) =>
+    request<{ users: AdminUser[]; pagination?: AdminPagination }>(`/users?limit=${limit}&offset=${offset}`, token),
   setBlocked: (token: string, userId: string, blocked: boolean, reason?: string) =>
     request<{ ok: boolean }>(`/users/${encodeURIComponent(userId)}/block`, token, { blocked, reason }),
-  predictions: (token: string) => request<{ predictions: AdminPrediction[] }>('/predictions', token),
-  chat: (token: string) => request<{ messages: AdminChat[] }>('/chat', token),
+  predictions: (token: string, limit = 100, offset = 0) =>
+    request<{ predictions: AdminPrediction[]; pagination?: AdminPagination }>(`/predictions?limit=${limit}&offset=${offset}`, token),
+  chat: (token: string, limit = 100, offset = 0) =>
+    request<{ messages: AdminChat[]; pagination?: AdminPagination }>(`/chat?limit=${limit}&offset=${offset}`, token),
   deleteChat: (token: string, id: number) => request<{ ok: boolean }>(`/chat/${id}/delete`, token, {}),
   simulate: (token: string, action: 'start' | 'stop' | 'reset') =>
     request<{ ok: boolean }>('/simulate', token, { action }),
+  diagnostics: (token: string) =>
+    request<AdminDiagnostics>('/diagnostics', token, {}),
 };

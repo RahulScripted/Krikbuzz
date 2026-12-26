@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" font-family="system-ui, -apple-system, sans-serif">
+  <rect width="920" height="340" rx="16" fill="#f4f8f6"/>
+  <text x="460" y="34" text-anchor="middle" font-size="18" font-weight="800" fill="#0b2a22">Krikbuzz Live — 3-Stage DRS Review &amp; Past Tournament Archiving</text>
+
+  <!-- Row 1: 3-Stage DRS Review -->
+  <text x="40" y="72" font-size="12" font-weight="800" fill="#007358" letter-spacing="1">LIVE DRS REVIEW FLOW (6.5s PAUSE)</text>
+
+  <rect x="40" y="88" width="180" height="72" rx="12" fill="#fffdf4" stroke="#f59e0b" stroke-width="2"/>
+  <text x="130" y="114" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">1. Appeal / Trigger</text>
+  <text x="130" y="132" text-anchor="middle" font-size="10.5" fill="#57534e">LBW / Caught / Run Out (35%)</text>
+  <text x="130" y="147" text-anchor="middle" font-size="10.5" fill="#57534e">or Tight Dot Pad Appeal (8%)</text>
+
+  <line x1="220" y1="124" x2="258" y2="124" stroke="#f59e0b" stroke-width="2.5"/>
+  <polygon points="258,118 270,124 258,130" fill="#f59e0b"/>
+
+  <rect x="270" y="88" width="180" height="72" rx="12" fill="#fffdf4" stroke="#f59e0b" stroke-width="2"/>
+  <text x="360" y="114" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">2. Camera Replay</text>
+  <text x="360" y="132" text-anchor="middle" font-size="10.5" fill="#57534e">Front-foot no-ball &amp; side-on</text>
+  <text x="360" y="147" text-anchor="middle" font-size="10.5" fill="#57534e">angle checked by 3rd Umpire</text>
+
+  <line x1="450" y1="124" x2="488" y2="124" stroke="#f59e0b" stroke-width="2.5"/>
+  <polygon points="488,118 500,124 488,130" fill="#f59e0b"/>
+
+  <rect x="500" y="88" width="180" height="72" rx="12" fill="#fffdf4" stroke="#f59e0b" stroke-width="2"/>
+  <text x="590" y="114" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">3. UltraEdge / Zoom</text>
+  <text x="590" y="132" text-anchor="middle" font-size="10.5" fill="#57534e">Ball Tracking (LBW/Caught)</text>
+  <text x="590" y="147" text-anchor="middle" font-size="10.5" fill="#57534e">or Crease Zoom (Run Out)</text>
+
+  <line x1="680" y1="124" x2="718" y2="124" stroke="#009270" stroke-width="2.5"/>
+  <polygon points="718,118 730,124 718,130" fill="#009270"/>
+
+  <rect x="730" y="88" width="150" height="72" rx="12" fill="#ffffff" stroke="#009270" stroke-width="2"/>
+  <text x="805" y="112" text-anchor="middle" font-size="12" font-weight="800" fill="#007358">4. Final Verdict</text>
+  <text x="805" y="131" text-anchor="middle" font-size="10.5" font-weight="700" fill="#dc2626">OUT (matches wicket)</text>
+  <text x="805" y="147" text-anchor="middle" font-size="10.5" font-weight="700" fill="#009270">NOT OUT (dot ball)</text>
+
+  <!-- Row 2: Past Tournament Archiving -->
+  <text x="40" y="206" font-size="12" font-weight="800" fill="#007358" letter-spacing="1">PAST TOURNAMENT ARCHIVING &amp; PODIUM FLOW</text>
+
+  <rect x="40" y="222" width="195" height="78" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+  <text x="137" y="248" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">Season Final Ends</text>
+  <text x="137" y="266" text-anchor="middle" font-size="10.5" fill="#475569">Match 16 (Grand Final)</text>
+  <text x="137" y="282" text-anchor="middle" font-size="10.5" fill="#475569">+ Match 15 (3rd Place)</text>
+
+  <line x1="235" y1="261" x2="273" y2="261" stroke="#009270" stroke-width="2.5"/>
+  <polygon points="273,255 285,261 273,267" fill="#009270"/>
+
+  <rect x="285" y="222" width="215" height="78" rx="12" fill="#e6f4f0" stroke="#009270" stroke-width="2"/>
+  <text x="392" y="248" text-anchor="middle" font-size="12" font-weight="800" fill="#007358">Snapshot to Postgres</text>
+  <text x="392" y="266" text-anchor="middle" font-size="10.5" fill="#0f172a">INSERT INTO past_tournaments</text>
+  <text x="392" y="282" text-anchor="middle" font-size="10.5" fill="#475569">(011_past_tournaments.sql)</text>
+
+  <line x1="500" y1="261" x2="538" y2="261" stroke="#009270" stroke-width="2.5"/>
+  <polygon points="538,255 550,261 538,267" fill="#009270"/>
+
+  <rect x="550" y="222" width="160" height="78" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.8"/>
+  <text x="630" y="248" text-anchor="middle" font-size="12" font-weight="800" fill="#0f172a">Next Season Seed</text>
+  <text x="630" y="266" text-anchor="middle" font-size="10.5" fill="#475569">Reset fixtures cleanly</text>
+  <text x="630" y="282" text-anchor="middle" font-size="10.5" fill="#475569">Start Match 1 live</text>
+
+  <line x1="710" y1="261" x2="738" y2="261" stroke="#f59e0b" stroke-width="2.5"/>
+  <polygon points="738,255 750,261 738,267" fill="#f59e0b"/>
+
+  <rect x="750" y="222" width="130" height="78" rx="12" fill="#fffdf4" stroke="#f59e0b" stroke-width="2"/>
+  <text x="815" y="248" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">UI Podium</text>
+  <text x="815" y="266" text-anchor="middle" font-size="10.5" fill="#57534e">Season Dropdown</text>
+  <text x="815" y="282" text-anchor="middle" font-size="10.5" fill="#57534e">+ MVP + Tables</text>
+</svg>

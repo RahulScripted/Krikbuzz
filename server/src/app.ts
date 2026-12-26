@@ -11,7 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import type { MatchService } from './match/service.js';
 import type { Simulator } from './match/simulator.js';
-import { getFixtureDetails, getTournamentSnapshot } from './match/tournament.js';
+import { getFixtureDetails, getPastTournaments, getTournamentSnapshot } from './match/tournament.js';
 import type { SocialService } from './social/service.js';
 
 const LATENCY_WINDOW = 500;
@@ -74,17 +74,14 @@ function corsMiddleware(rawOrigin?: string): express.RequestHandler {
   const allowed = rawOrigin
     .split(',')
     .map((s) => s.trim())
-    .filter(Boolean);
-  const allowAll = allowed.includes('*');
+    .filter((s) => Boolean(s) && s !== '*');
   return (req, res, next) => {
     const origin = req.headers.origin;
-    if (allowAll) {
-      res.setHeader('Access-Control-Allow-Origin', '*');
-    } else if (origin && allowed.includes(origin)) {
+    if (origin && allowed.includes(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,PUT,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Encrypted,X-Request-Id');
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -187,6 +184,10 @@ export function createApp({ config, db, matches, simulators, social, getOnlineCo
   });
   app.get('/api/tournament', async (_req, res) => {
     res.json(await getTournamentSnapshot(db));
+  });
+
+  app.get('/api/tournament/past', async (_req, res) => {
+    res.json(await getPastTournaments(db));
   });
 
   app.get('/api/tournament/fixtures/:id/details', async (req, res) => {

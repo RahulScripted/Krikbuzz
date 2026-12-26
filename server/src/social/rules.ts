@@ -31,18 +31,43 @@ export interface ChatMessage {
   createdAt: string;
 }
 
-// A small, safe list of clearly abusive words. The rule wants abuse blocked, not strong opinions.
+// A small, safe list of clearly abusive words (English + common Hinglish slurs).
+// The rule wants abuse blocked, not strong cricket opinions.
 const ABUSIVE: RegExp[] = [
   /\b(idiot|moron|imbecile|cretin|dumbass|jackass)\b/i,
   /\b(stupid|dumb|ugly|fat)\s+(fan|player|team|umpire|captain|people|person|you)\b/i,
   /\b(shut\s+up|go\s+die|kill\s+yourself|kys)\b/i,
   /\b(f+u+c+k+|b+i+t+c+h+|a+s+s+h+o+l+e+|bastard|whore|slut|cunt)\b/i,
   /\b(nigg(er|a)|faggot|retard(ed)?)\b/i,
+  /\b(madarchod|bhenchod|chutiya|bsdk|harami|kamina|gandu|randi)\b/i,
 ];
 
-/** True when the text is free of abuse. */
+function normalizeForModeration(text: string): string {
+  // Fold accented / diacritic Unicode characters (e.g. "fúçk" -> "fuck") and strip zero-width chars
+  let s = text
+    .normalize('NFKD')
+    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '');
+  // Normalize common leetspeak substitutions
+  s = s
+    .replace(/[@4]/g, 'a')
+    .replace(/0/g, 'o')
+    .replace(/[1!|]/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/[5$]/g, 's')
+    .replace(/7/g, 't')
+    .replace(/[*_.-]+/g, ' ');
+  // Collapse spaced-out single letters (e.g. "f u c k" -> "fuck")
+  s = s.replace(/\b(?:[a-zA-Z]\s+){2,}[a-zA-Z]\b/g, (m) => m.replace(/\s+/g, ''));
+  return s.replace(/\s+/g, ' ').trim();
+}
+
+/** True when the text is free of abuse (checks both raw and de-obfuscated text). */
 export function moderate(text: string): { ok: true } | { ok: false; reason: string } {
-  for (const re of ABUSIVE) if (re.test(text)) return { ok: false, reason: 'abuse' };
+  const normalized = normalizeForModeration(text);
+  for (const re of ABUSIVE) {
+    if (re.test(text) || re.test(normalized)) return { ok: false, reason: 'abuse' };
+  }
   return { ok: true };
 }
 

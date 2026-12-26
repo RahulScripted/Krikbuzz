@@ -46,6 +46,20 @@ export interface AdminRouteDeps {
   };
 }
 
+function parsePagination(req: Request, defaultLimit: number, maxLimit = 500): { limit: number; offset: number } {
+  const rawLimit = req.query.limit;
+  const rawOffset = req.query.offset;
+  const limit = rawLimit === undefined || rawLimit === '' ? defaultLimit : Number(rawLimit);
+  const offset = rawOffset === undefined || rawOffset === '' ? 0 : Number(rawOffset);
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
+    throw badRequest(`limit must be an integer between 1 and ${maxLimit}`);
+  }
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw badRequest('offset must be a non-negative integer');
+  }
+  return { limit, offset };
+}
+
 function sendEncrypted(req: Request, res: Response, data: unknown, status = 200) {
   if (req.header('x-admin-encrypted') === '1' || isEncryptedBody(req.body)) {
     res.status(status).json(encryptAuthPayload(data, adminKey()));
@@ -125,21 +139,27 @@ export function adminRoutes(deps: AdminRouteDeps): Router {
   });
 
   r.get('/users', async (req, res) => {
-    const { rows } = await deps.db.query<{
-      id: string;
-      name: string;
-      email: string;
-      role: 'fan' | 'admin';
-      blocked: boolean;
-      blocked_reason: string | null;
-      created_at: Date;
-    }>(
-      `SELECT id, name, email, role, blocked, blocked_reason, created_at
-       FROM users
-       ORDER BY created_at DESC
-       LIMIT 200`,
-    );
+    const { limit, offset } = parsePagination(req, 200);
+    const [{ rows }, countRes] = await Promise.all([
+      deps.db.query<{
+        id: string;
+        name: string;
+        email: string;
+        role: 'fan' | 'admin';
+        blocked: boolean;
+        blocked_reason: string | null;
+        created_at: Date;
+      }>(
+        `SELECT id, name, email, role, blocked, blocked_reason, created_at
+         FROM users
+         ORDER BY created_at DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      deps.db.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM users'),
+    ]);
     sendEncrypted(req, res, {
+      pagination: { limit, offset, total: countRes.rows[0]?.total ?? rows.length },
       users: rows.map((u) => ({
         id: u.id,
         name: u.name,
@@ -175,22 +195,28 @@ export function adminRoutes(deps: AdminRouteDeps): Router {
   });
 
   r.get('/predictions', async (req, res) => {
-    const { rows } = await deps.db.query<{
-      id: string;
-      user_name: string;
-      user_email: string;
-      innings: number;
-      over: number;
-      bucket: string;
-      points: number | null;
-      created_at: Date;
-    }>(
-      `SELECT p.id, u.name AS user_name, u.email AS user_email, p.innings, p.over, p.bucket, p.points, p.created_at
-       FROM predictions p JOIN users u ON u.id = p.user_id
-       ORDER BY p.created_at DESC
-       LIMIT 100`,
-    );
+    const { limit, offset } = parsePagination(req, 100);
+    const [{ rows }, countRes] = await Promise.all([
+      deps.db.query<{
+        id: string;
+        user_name: string;
+        user_email: string;
+        innings: number;
+        over: number;
+        bucket: string;
+        points: number | null;
+        created_at: Date;
+      }>(
+        `SELECT p.id, u.name AS user_name, u.email AS user_email, p.innings, p.over, p.bucket, p.points, p.created_at
+         FROM predictions p JOIN users u ON u.id = p.user_id
+         ORDER BY p.created_at DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      deps.db.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM predictions'),
+    ]);
     sendEncrypted(req, res, {
+      pagination: { limit, offset, total: countRes.rows[0]?.total ?? rows.length },
       predictions: rows.map((p) => ({
         id: p.id,
         userName: p.user_name,
@@ -205,21 +231,27 @@ export function adminRoutes(deps: AdminRouteDeps): Router {
   });
 
   r.get('/chat', async (req, res) => {
-    const { rows } = await deps.db.query<{
-      id: string;
-      user_id: string;
-      user_name: string;
-      text: string;
-      status: string;
-      reason: string | null;
-      created_at: Date;
-    }>(
-      `SELECT c.id, c.user_id, u.name AS user_name, c.text, c.status, c.reason, c.created_at
-       FROM chat_messages c JOIN users u ON u.id = c.user_id
-       ORDER BY c.id DESC
-       LIMIT 100`,
-    );
+    const { limit, offset } = parsePagination(req, 100);
+    const [{ rows }, countRes] = await Promise.all([
+      deps.db.query<{
+        id: string;
+        user_id: string;
+        user_name: string;
+        text: string;
+        status: string;
+        reason: string | null;
+        created_at: Date;
+      }>(
+        `SELECT c.id, c.user_id, u.name AS user_name, c.text, c.status, c.reason, c.created_at
+         FROM chat_messages c JOIN users u ON u.id = c.user_id
+         ORDER BY c.id DESC
+         LIMIT $1 OFFSET $2`,
+        [limit, offset],
+      ),
+      deps.db.query<{ total: number }>('SELECT COUNT(*)::int AS total FROM chat_messages'),
+    ]);
     sendEncrypted(req, res, {
+      pagination: { limit, offset, total: countRes.rows[0]?.total ?? rows.length },
       messages: rows.map((m) => ({
         id: Number(m.id),
         userId: m.user_id,
@@ -255,6 +287,104 @@ export function adminRoutes(deps: AdminRouteDeps): Router {
         break;
     }
     sendEncrypted(req, res, { ok: true, simulator: sim.status(), match: deps.matches.summary(matchId) });
+  });
+
+  // Live self-test suite for admins (never leaks secrets or modifies match data).
+  r.post('/diagnostics', async (req, res) => {
+    const checks: Array<{ name: string; status: 'pass' | 'warn' | 'fail'; detail: string; latencyMs?: number }> = [];
+
+    // 1. Database connectivity + tournament fixtures
+    const dbStart = performance.now();
+    try {
+      const fx = await deps.db.query<{ total: number; completed: number }>(
+        `SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE status = 'completed')::int AS completed FROM tournament_fixtures`,
+      );
+      const ms = Math.round(performance.now() - dbStart);
+      const row = fx.rows[0];
+      checks.push({
+        name: 'PostgreSQL Database',
+        status: 'pass',
+        detail: `Connected (${row.total} fixtures, ${row.completed} completed)`,
+        latencyMs: ms,
+      });
+    } catch {
+      checks.push({
+        name: 'PostgreSQL Database',
+        status: 'fail',
+        detail: 'Database query failed',
+        latencyMs: Math.round(performance.now() - dbStart),
+      });
+    }
+
+    // 2. Live match & simulator
+    const matchId = deps.matches.ids()[0] ?? 'demo';
+    try {
+      const summary = deps.matches.summary(matchId);
+      const sim = deps.simulators.get(matchId)?.status();
+      checks.push({
+        name: 'Live Match & Simulator',
+        status: sim ? 'pass' : 'warn',
+        detail: `${summary.teamA} vs ${summary.teamB} | seq ${summary.lastSeq} | ${sim?.running ? 'running' : 'paused'} (${sim?.intervalMs ?? 0} ms)`,
+      });
+    } catch {
+      checks.push({ name: 'Live Match & Simulator', status: 'fail', detail: 'Active match not loaded' });
+    }
+
+    // 3. WebSocket Hub
+    checks.push({
+      name: 'WebSocket Hub',
+      status: 'pass',
+      detail: `${deps.getOnlineCount(matchId)} connected fan(s) right now`,
+    });
+
+    // 4. Redis Pub/Sub & Rate Limiter
+    const hasRedis = Boolean(process.env.REDIS_URL?.trim());
+    checks.push({
+      name: 'Redis Pub/Sub & Rate Limit',
+      status: hasRedis ? 'pass' : 'warn',
+      detail: hasRedis ? 'REDIS_URL configured for multi-instance sync' : 'In-memory fallback active (set REDIS_URL in prod)',
+    });
+
+    // 5. AI Providers
+    const hasGemini = Boolean(process.env.GEMINI_API_KEY?.trim());
+    const hasGroq = Boolean(process.env.GROQ_API_KEY?.trim());
+    checks.push({
+      name: 'AI Providers (Gemini / Groq)',
+      status: hasGemini || hasGroq ? 'pass' : 'warn',
+      detail: hasGemini && hasGroq ? 'Gemini + Groq configured' : hasGemini ? 'Gemini configured' : hasGroq ? 'Groq configured' : 'Local deterministic fallback active',
+    });
+
+    // 6. SMTP Email (OTP & Alerts)
+    const hasSmtp = Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim() && process.env.SENDER_EMAIL?.trim());
+    checks.push({
+      name: 'SMTP Email (OTP & Alerts)',
+      status: hasSmtp ? 'pass' : 'warn',
+      detail: hasSmtp ? 'Brevo SMTP credentials configured' : 'SMTP env vars missing — emails disabled',
+    });
+
+    // 7. Encryption & JWT
+    const hasAuthKey = Boolean(process.env.AUTH_PAYLOAD_KEY?.trim());
+    const hasAdminKey = Boolean(process.env.ADMIN_PAYLOAD_KEY?.trim());
+    const jwtOk = deps.jwtSecret.length >= 32;
+    checks.push({
+      name: 'Auth Encryption & JWT',
+      status: hasAuthKey && hasAdminKey && jwtOk ? 'pass' : 'warn',
+      detail: `JWT ${jwtOk ? 'OK' : 'weak'} | Auth AES ${hasAuthKey ? 'OK' : 'missing'} | Admin AES ${hasAdminKey ? 'OK' : 'missing'}`,
+    });
+
+    const summary = {
+      passed: checks.filter((c) => c.status === 'pass').length,
+      warned: checks.filter((c) => c.status === 'warn').length,
+      failed: checks.filter((c) => c.status === 'fail').length,
+      total: checks.length,
+    };
+
+    sendEncrypted(req, res, {
+      ok: summary.failed === 0,
+      checkedAt: new Date().toISOString(),
+      summary,
+      checks,
+    });
   });
 
   return r;

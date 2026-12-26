@@ -20,17 +20,17 @@ flowchart TB
 
   subgraph API["Node.js + Express 5 + ws Server (server/)"]
     MW["Helmet-grade Security Headers + HSTS + CORS (incl. PATCH) + 16kb Cap (413) + Redis Auth Rate Limit + p95 Metrics"]
-    Routes["REST API (/api/auth/* AES-256-GCM + Brevo SMTP OTP, /api/matches, /api/tournament/fixtures/:id/details, /api/assistant)"]
-    AdminRoutes["Admin API (/api/admin/* · separate ADMIN_PAYLOAD_KEY)"]
+    Routes["REST API (/api/auth/* AES-256-GCM + Brevo SMTP OTP, /api/matches, /api/tournament/past, /api/tournament/fixtures/:id/details, /api/assistant)"]
+    AdminRoutes["Admin API (/api/admin/* · pagination + /diagnostics 7-check self-test)"]
     MatchSvc["MatchService + Pure Cricket Engine + Ring Buffer (2000 balls)"]
-    Sim["Ball Simulator (Win 2m → Ann 1m → Toss → Wait 4m → Live)"]
-    Social["SocialService (Predictions, Team Votes, Chat, Grounded Ask)"]
+    Sim["Ball Simulator (Win 2m → Ann 1m → Toss → Live + 3-stage DRS OUT/NOT OUT)"]
+    Social["SocialService + assistant-helpers (Predictions, WS Leaderboard, Votes, Chat, KRIQ)"]
     Hub["WsHub (/ws?matchId&since · MAX_BUFFERED_BYTES backpressure)"]
-    AI["GeminiAssistant + Groq Fallback + 3-Fail / 30s Circuit Breaker"]
+    AI["GeminiAssistant + Groq Fallback + Prompt-Injection/Leak + Numeric/Event Guards + Circuit Breaker"]
   end
 
   subgraph Data["Data & Messaging"]
-    PG[("PostgreSQL (users+blocked, matches, balls, predictions, team_votes, chat, summaries)")]
+    PG[("PostgreSQL (users, matches, balls, predictions, team_votes, chat, summaries, past_tournaments)")]
     Redis[("Redis Pub/Sub (Multi-Instance Fan-Out)")]
     LLM["Gemini / Groq REST APIs"]
   end
@@ -58,6 +58,8 @@ flowchart TB
 ```
 
 ## 2. Admin Console & Double-Key Security
+
+See also [`docs/drs-tournament-flow.svg`](./docs/drs-tournament-flow.svg) for the 3-stage DRS camera review and past-tournament archiving flow, and [`FOLDER-STRUCTURE.md`](./FOLDER-STRUCTURE.md) for the modularized directory layout.
 
 See [auth-encryption-flow.svg](./docs/auth-encryption-flow.svg).
 

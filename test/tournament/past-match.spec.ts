@@ -32,3 +32,17 @@ test('legal pages render a single global header without duplicates', async ({ pa
   await expect(page.locator('header')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Terms and Conditions' })).toBeVisible();
 });
+
+test('completed past match route shows match ended read-only state on Chat tab', async ({ page, request }) => {
+  const tournamentRes = await request.get(`${API}/api/tournament`);
+  if (!tournamentRes.ok()) return;
+  const data = await tournamentRes.json();
+  const completed = (data.fixtures ?? []).find((f: { status: string }) => f.status === 'completed');
+  if (!completed) return;
+
+  await page.goto(`${APP}/past/${completed.id}`);
+  const chatTab = page.getByRole('tab', { name: /chat/i });
+  await expect(chatTab).toBeVisible();
+  await chatTab.click();
+  await expect(page.getByText(/match (already )?ended/i).first()).toBeVisible();
+});

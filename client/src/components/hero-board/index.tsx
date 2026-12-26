@@ -89,6 +89,7 @@ export function HeroBoard({ view, derived }: Props) {
         celebration: 'Victory',
         announcement: 'Match announcement',
         toss: 'Toss complete',
+        drs: 'DRS Review — 3rd Umpire',
       }[delay.reason]
     : null;
   const inn = state.current;

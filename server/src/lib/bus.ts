@@ -32,7 +32,7 @@ export interface BusEvents {
   inningsSummary: [{ matchId: string; cycle: number; innings: number; summary: string; highlights: string[] }];
 }
 
-export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss';
+export type DelayReason = 'drinks' | 'injury' | 'tea' | 'strategic' | 'innings' | 'celebration' | 'announcement' | 'toss' | 'drs';
 
 export class Bus extends EventEmitter<BusEvents> {
   constructor() {

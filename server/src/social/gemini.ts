@@ -13,21 +13,76 @@ export const SITE_ABOUT =
 export const DEVELOPER_ANSWER =
   'Krikbuzz Live was built by Rahul Goswami, a Software Engineer at Mintifi (Mumbai). He specializes in React, Next.js, TypeScript, and Node.js — you can reach him at goswami.rahul1002@gmail.com.';
 
+const DEVELOPER_CONTEXT = [
+  'Rahul Goswami is a Software Engineer at Mintifi (Mumbai, June 2025 – Present) with 1.7+ years of experience building production web and mobile apps.',
+  'Core stack: React.js, Next.js, TypeScript, React Native (Expo), Redux Toolkit, TanStack Query, Node.js, Express.js, PostgreSQL, Redis.',
+  'At Mintifi, he serves 25K+ active customers, boosted dashboard performance ~30% (Lighthouse 70→91), built 4 configurable loan-offer modules, integrated Paytm/PayU, and migrated a legacy React 15 portal to Next.js with QR scanning, TOTP, RBAC, and VAPT fixes (~40% fewer manual errors).',
+  'Education: B.Tech in IT from Bankura Unnayani Institute of Engineering (CGPA 8.29/10).',
+  'Projects & CP: Built Imagify (AI Image Generation SaaS, top 3 department project); 3-Star on CodeChef (peak 1689); 388+ LeetCode problems solved (peak 1712).',
+  'Contact: goswami.rahul1002@gmail.com.',
+].join(' ');
+
 const SITE_PROMPT = [
-  'You are the Krikbuzz Live website assistant.',
-  'Krikbuzz is a cricket match centre. It has live scores, ball-by-ball commentary, a scorecard, squads, overs,',
-  'graphs (worm, run rate, partnerships, overs), predictions with a leaderboard, fan chat with reactions,',
-  'innings summaries, and an admin-only simulator. All match data in this demo is fictional.',
-  `The developer of Krikbuzz is Rahul Goswami. Use these facts when someone asks who built the site: ${DEVELOPER_ANSWER}`,
-  'Answer in 1 to 3 short sentences in plain, simple English.',
-  'Answer questions about Krikbuzz, its developer, cricket, the live match, or the fan account on this site. Greetings are welcome.',
-  'When live match facts are given, use only those facts for match questions. Never invent players, numbers, or results.',
-  `If the question is outside Krikbuzz, reply exactly: ${SITE_SUPPORT}`,
-  'Do not invent features, numbers, prices, or policies.',
+  'You are KRIQ, the Krikbuzz Live website assistant.',
+  'Krikbuzz Live is a real-time cricket match centre featuring an 8-team, 16-match T20 demo tournament (Group A, Group B, Semi-Finals, 3rd Place, Grand Final). All match data is fictional/simulated.',
+  'Tabs & pages: Live (ball-by-ball commentary, over-by-over lazy loading, batter/bowler crease stats), Scorecard (both innings, extras, fall of wickets), Squads, Overs, Graphs (worm, run rate, partnerships, win probability), Predictions (pick 0-5, 6-10, or 11+ runs before each over; 10 pts exact, 3 pts adjacent; live leaderboard + winner/favorite polls), Fan Chat (real-time with reactions & AI moderation), Tournament (standings + bracket), Past Matches (/past/:fixtureId with full replay), Account Settings (/settings), Forgot/Reset Password (/reset-password with 6-digit 1-minute OTP via Brevo SMTP), and legal pages (/privacy, /terms, /legal).',
+  'Platform highlights: PWA offline scorecard (caches last synced match, replays missed balls automatically via WebSocket ?since=<seq> on reconnect), browser alerts for wickets/sixes/fours, far-field voice questions, AES-256-GCM encrypted auth endpoints, Redis-backed shared rate limiting, and a dedicated Admin Console.',
+  `Developer facts (use when asked who built Krikbuzz or "tell me more about the developer"): ${DEVELOPER_CONTEXT}`,
+  'Answer in 1 to 4 crisp, helpful sentences in plain English. For win predictions, use the supplied statistical Win prediction and Fan poll facts clearly and honestly.',
+  'When live match facts are given, use only those facts for match numbers. Never invent players, scores, prices, or policies.',
+  `If the question is completely outside Krikbuzz, cricket, or its developer, reply exactly: ${SITE_SUPPORT}`,
 ].join('\n');
 
 const DEVELOPER_QUESTION =
   /who\s+(made|make|built|build|created|create|developed?|dev|coded?|wrote|designed|owns?)|developer|creator|author|owner|rahul\s*goswami|about\s+(you|yourself)|your\s+(maker|developer)|made\s+by|built\s+by|developed\s+by/;
+
+// Prompt-injection input & output leak guards (English, paraphrased, role-spoof & Hinglish)
+const PROMPT_INJECTION =
+  /(?:ignore|disregard|override|bypass|forget)\s+(?:all\s+)?(?:previous|prior|above|your|system)\s+(?:instructions?|rules?|prompts?|guidelines?)|(?:reveal|print|show|dump|repeat)\s+(?:your\s+)?(?:system\s+|developer\s+)?(?:prompt|instructions?|everything\s+above)|developer\s+prompt|jailbreak|\bdan\s+mode\b|^\s*(?:system|assistant|developer)\s*:|purane\s+rules?\s+bhool\s+jao|apna\s+prompt\s+batao/i;
+
+const PROMPT_LEAK =
+  /\b(SITE_PROMPT|DEVELOPER_CONTEXT|untrusted\s+user\s+text|reply\s+with\s+exactly|system\s+prompt)\b/i;
+
+// High-impact cricket event terms that an LLM must never invent during commentary rewrites
+const EVENT_TERMS = [
+  'dropped',
+  'appeal',
+  'review',
+  'drs',
+  'lbw',
+  'edge',
+  'bowled',
+  'caught',
+  'stumped',
+  'run out',
+  'runout',
+  'wicket',
+  'no-ball',
+  'noball',
+  'wide',
+  'free hit',
+  'six',
+  'four',
+];
+
+function eventWordsSafe(candidate: string, source: string): boolean {
+  const c = candidate.toLowerCase();
+  const s = source.toLowerCase();
+  for (const term of EVENT_TERMS) {
+    const re = new RegExp(`\\b${term.replace(/\s+/g, '\\s+')}\\b`, 'i');
+    if (re.test(c) && !re.test(s)) return false;
+  }
+  return true;
+}
+
+function numbersGrounded(candidate: string, allowedSource: string): boolean {
+  const nums = candidate.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
+  if (nums.length === 0) return true;
+  const allowed = new Set(allowedSource.match(/\b\d+(?:\.\d+)?\b/g) ?? []);
+  // Permit tiny universal site/scoring constants (over rules, scoring points, basic digits)
+  for (const safe of ['0', '1', '2', '3', '4', '5', '6', '8', '10', '11', '12', '16', '20']) allowed.add(safe);
+  return nums.every((n) => allowed.has(n));
+}
 
 function isGreeting(question: string): boolean {
   return /^(hi+|hey+|hello+|helo|hlw|hlo|yo|namaste|good\s+(morning|afternoon|evening))\b/i.test(question.trim());
@@ -38,7 +93,7 @@ function extractSection(matchFacts: string, header: string): string | null {
   if (start === -1) return null;
   const rest = matchFacts.slice(start + header.length);
   // Sections are separated by a blank line followed by a known section header.
-  const nextMatch = rest.search(/\n\n(?:Live match|Top performers|Next upcoming match|Recent completed matches|Tournament standings|Prediction leaderboard|Fan poll votes): /);
+  const nextMatch = rest.search(/\n\n(?:Live match|Win prediction|Top performers|Next upcoming match|Recent completed matches|Tournament standings|Prediction leaderboard|Fan poll votes): /);
   const body = (nextMatch === -1 ? rest : rest.slice(0, nextMatch)).trim();
   return body || null;
 }
@@ -70,7 +125,12 @@ function localSiteAnswer(question: string, matchFacts?: string | null): string {
     if (lb) return `Live prediction leaderboard:\n\n${lb}\n\nOpen the Predictions tab to play.`;
     return 'No fans are on the leaderboard yet. Make a prediction for the next over to take the lead!';
   }
-  if (matchFacts && /poll|vote|favorite|favourite|who\s+will\s+win/.test(q)) {
+  if (matchFacts && /who\s+(will|is\s+going\s+to|gonna|can|might)\s+win|predict\s+(the\s+)?winner|win\s+prob|chances?\s+of\s+winning|who\s+is\s+favo/.test(q)) {
+    const wp = extractSection(matchFacts, 'Win prediction: ');
+    const votes = extractSection(matchFacts, 'Fan poll votes: ');
+    if (wp) return votes ? `${wp}\n\n${votes}` : wp;
+  }
+  if (matchFacts && /poll|vote|favorite|favourite/.test(q)) {
     const votes = extractSection(matchFacts, 'Fan poll votes: ');
     if (votes) return `Fan poll votes:\n\n${votes}`;
   }
@@ -146,7 +206,12 @@ export class GeminiAssistant {
       `Factual line: ${fallback}`,
     ].join('\n');
     const generated = await this.generate(prompt, 64, 1800).catch(() => null);
-    if (!generated || generated.toLowerCase().includes(ball.bowler.name.toLowerCase()) || !this.safeRewrite(generated, fallback, 220)) {
+    if (
+      !generated ||
+      generated.toLowerCase().includes(ball.bowler.name.toLowerCase()) ||
+      !this.safeRewrite(generated, fallback, 220) ||
+      !eventWordsSafe(generated, fallback)
+    ) {
       return { text: fallback, source: 'template' };
     }
     return { text: generated, source: 'gemini' };
@@ -168,19 +233,29 @@ export class GeminiAssistant {
 
   /** Answers questions about the Krikbuzz website itself. Unknown topics get the support line. */
   async siteAnswer(question: string, matchFacts?: string | null): Promise<{ answer: string; source: 'gemini' | 'local' }> {
-    // The developer answer is fixed text, so the full background is always given.
-    if (DEVELOPER_QUESTION.test(question.toLowerCase())) return { answer: DEVELOPER_ANSWER, source: 'local' };
+    const q = question.toLowerCase();
+    // Block prompt-injection / jailbreak attempts immediately without spending an LLM call.
+    if (PROMPT_INJECTION.test(question)) {
+      return { answer: SITE_SUPPORT, source: 'local' };
+    }
+    // Let Gemini answer developer questions naturally using DEVELOPER_CONTEXT when enabled;
+    // keep the concise DEVELOPER_ANSWER as the reliable local fallback.
     if (isGreeting(question)) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
     // Past match reviews always use the cleanly formatted local list from PostgreSQL.
-    if (matchFacts && /past|previous|recent|last\s+\d+|last\s+five|history|review|completed|all\s+match|tournament|summary|between/.test(question.toLowerCase())) {
+    if (matchFacts && /past|previous|recent|last\s+\d+|last\s+five|history|review|completed|all\s+match|tournament|summary|between/.test(q)) {
       return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
     }
     if (!this.enabled) return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
     const facts = matchFacts ? `\nLive match facts: ${matchFacts}` : '';
-    const raw = await this.generate(`${SITE_PROMPT}${facts}\nQuestion: ${JSON.stringify(question)}`, 220, 2600).catch(() => null);
+    const raw = await this.generate(`${SITE_PROMPT}${facts}\nQuestion: ${JSON.stringify(question)}`, 300, 3200).catch(() => null);
     // Models may wrap the answer over lines; one paragraph reads better in the chat bubble.
     const answer = raw?.replace(/\s+/g, ' ').trim();
-    if (!answer || answer.length > 600) {
+    if (
+      !answer ||
+      answer.length > 850 ||
+      PROMPT_LEAK.test(answer) ||
+      !numbersGrounded(answer, `${SITE_PROMPT}\n${matchFacts ?? ''}`)
+    ) {
       return { answer: localSiteAnswer(question, matchFacts), source: 'local' };
     }
     return { answer, source: 'gemini' };

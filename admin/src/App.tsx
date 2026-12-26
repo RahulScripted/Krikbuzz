@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AdminLogin } from './components/AdminLogin';
+import { DiagnosticsPanel } from './components/DiagnosticsPanel';
+import { SimulatorPanel } from './components/SimulatorPanel';
 import {
   Activity,
   BarChart3,
@@ -32,12 +35,13 @@ import {
 import {
   adminApi,
   type AdminChat,
+  type AdminDiagnostics,
   type AdminOverview,
   type AdminPrediction,
   type AdminUser,
 } from './lib/api';
 
-type Section = 'analytics' | 'users' | 'chat' | 'predictions' | 'simulator';
+type Section = 'analytics' | 'users' | 'chat' | 'predictions' | 'simulator' | 'diagnostics';
 type Range = '7D' | '30D' | '90D';
 
 const TOKEN_KEY = 'krikbuzz.admin.token';
@@ -133,6 +137,8 @@ export default function App() {
   const [section, setSection] = useState<Section>('analytics');
   const [range, setRange] = useState<Range>('7D');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [diagnostics, setDiagnostics] = useState<AdminDiagnostics | null>(null);
+  const [diagRunning, setDiagRunning] = useState(false);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [chat, setChat] = useState<AdminChat[]>([]);
   const [predictions, setPredictions] = useState<AdminPrediction[]>([]);
@@ -142,6 +148,9 @@ export default function App() {
   const [usersPage, setUsersPage] = useState(1);
   const [chatPage, setChatPage] = useState(1);
   const [predsPage, setPredsPage] = useState(1);
+  const [usersTotal, setUsersTotal] = useState(0);
+  const [chatTotal, setChatTotal] = useState(0);
+  const [predsTotal, setPredsTotal] = useState(0);
 
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
@@ -154,21 +163,24 @@ export default function App() {
     try {
       const [ov, u, c, p] = await Promise.all([
         adminApi.overview(token),
-        adminApi.users(token),
-        adminApi.chat(token),
-        adminApi.predictions(token),
+        adminApi.users(token, PAGE_SIZE, (usersPage - 1) * PAGE_SIZE),
+        adminApi.chat(token, PAGE_SIZE, (chatPage - 1) * PAGE_SIZE),
+        adminApi.predictions(token, PAGE_SIZE, (predsPage - 1) * PAGE_SIZE),
       ]);
       setOverview(ov);
       setUsers(u.users);
+      setUsersTotal(u.pagination?.total ?? u.users.length);
       setChat(c.messages);
+      setChatTotal(c.pagination?.total ?? c.messages.length);
       setPredictions(p.predictions);
+      setPredsTotal(p.pagination?.total ?? p.predictions.length);
       setError(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load admin data';
       setError(msg);
       if (/401|403|admin/i.test(msg)) logout();
     }
-  }, [token]);
+  }, [token, usersPage, chatPage, predsPage]);
 
   useEffect(() => {
     if (!token) return;
@@ -238,54 +250,15 @@ export default function App() {
 
   if (!token) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#f4f7f5] p-4">
-        <form
-          onSubmit={handleLogin}
-          className="w-full max-w-sm rounded-2xl border border-[#e3e9e5] bg-white p-6 shadow-sm"
-        >
-          <div className="mb-5 flex items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-xl bg-[#009270] text-white font-black">K</span>
-            <div>
-              <h1 className="text-lg font-extrabold text-[#131a15]">Krikbuzz Admin</h1>
-              <p className="text-xs text-[#647068]">Admin Console</p>
-            </div>
-          </div>
-          {authError && (
-            <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-              {authError}
-            </p>
-          )}
-          <label className="mb-3 block text-xs font-bold text-[#131a15]">
-            Admin Email
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 h-10 w-full rounded-lg border border-[#d6ddd8] px-3 text-sm font-normal focus:border-[#009270] focus:outline-none"
-              placeholder="admin@krikbuzz.live"
-            />
-          </label>
-          <label className="mb-4 block text-xs font-bold text-[#131a15]">
-            Password
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 h-10 w-full rounded-lg border border-[#d6ddd8] px-3 text-sm font-normal focus:border-[#009270] focus:outline-none"
-              placeholder="••••••••"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={loggingIn}
-            className="h-10 w-full rounded-lg bg-[#009270] text-sm font-bold text-white transition-colors hover:bg-[#007358] disabled:opacity-60"
-          >
-            {loggingIn ? 'Signing in…' : 'Sign in to Admin'}
-          </button>
-        </form>
-      </div>
+      <AdminLogin
+        email={email}
+        password={password}
+        authError={authError}
+        loggingIn={loggingIn}
+        onEmailChange={setEmail}
+        onPasswordChange={setPassword}
+        onSubmit={handleLogin}
+      />
     );
   }
 
@@ -295,7 +268,21 @@ export default function App() {
     { id: 'chat', label: 'Live Chat', icon: MessageSquare },
     { id: 'predictions', label: 'Predictions', icon: Trophy },
     { id: 'simulator', label: 'Simulator', icon: Play },
+    { id: 'diagnostics', label: 'System Tests', icon: Activity },
   ];
+
+  const runDiagnostics = async () => {
+    if (!token || diagRunning) return;
+    setDiagRunning(true);
+    try {
+      const res = await adminApi.diagnostics(token);
+      setDiagnostics(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Diagnostics failed');
+    } finally {
+      setDiagRunning(false);
+    }
+  };
 
   return (
     <div className="flex min-h-screen bg-[#f4f7f5] text-[#131a15]">
@@ -544,7 +531,7 @@ export default function App() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2ef]">
-                {users.slice((usersPage - 1) * PAGE_SIZE, usersPage * PAGE_SIZE).map((u) => (
+                {users.map((u) => (
                   <tr key={u.id} className="hover:bg-[#f9fbfa]">
                     <td className="px-4 py-3 font-bold text-[#131a15]">{u.name}</td>
                     <td className="px-4 py-3 text-[#647068]">{u.email}</td>
@@ -584,7 +571,7 @@ export default function App() {
                 ))}
               </tbody>
             </table>
-            <PaginationBar page={usersPage} total={users.length} onChange={setUsersPage} />
+            <PaginationBar page={usersPage} total={usersTotal} onChange={setUsersPage} />
           </div>
         )}
 
@@ -600,7 +587,7 @@ export default function App() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2ef]">
-                {chat.slice((chatPage - 1) * PAGE_SIZE, chatPage * PAGE_SIZE).map((m) => (
+                {chat.map((m) => (
                   <tr key={m.id}>
                     <td className="px-4 py-3 font-bold text-[#131a15]">{m.userName}</td>
                     <td className="px-4 py-3 text-[#4c5850]">{m.text}</td>
@@ -624,7 +611,7 @@ export default function App() {
                 ))}
               </tbody>
             </table>
-            <PaginationBar page={chatPage} total={chat.length} onChange={setChatPage} />
+            <PaginationBar page={chatPage} total={chatTotal} onChange={setChatPage} />
           </div>
         )}
 
@@ -640,7 +627,7 @@ export default function App() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2ef]">
-                {predictions.slice((predsPage - 1) * PAGE_SIZE, predsPage * PAGE_SIZE).map((p) => (
+                {predictions.map((p) => (
                   <tr key={p.id}>
                     <td className="px-4 py-3 font-bold text-[#131a15]">{p.userName}</td>
                     <td className="px-4 py-3 text-[#4c5850]">Inn {p.innings} · Over {p.over}</td>
@@ -650,28 +637,23 @@ export default function App() {
                 ))}
               </tbody>
             </table>
-            <PaginationBar page={predsPage} total={predictions.length} onChange={setPredsPage} />
+            <PaginationBar page={predsPage} total={predsTotal} onChange={setPredsPage} />
           </div>
         )}
 
         {section === 'simulator' && (
-          <div className="max-w-lg rounded-2xl border border-[#e3e9e5] bg-white p-5">
-            <h2 className="text-base font-extrabold text-[#131a15]">Match Simulator Control</h2>
-            <p className="mt-1 text-sm text-[#647068]">
-              Status: <strong>{overview?.simulator?.running ? 'Running' : 'Paused'}</strong> · Pace: {overview?.simulator?.intervalMs ?? 0} ms
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={() => void runSim('start')} className="inline-flex items-center gap-1.5 rounded-lg bg-[#009270] px-4 py-2 text-sm font-bold text-white hover:bg-[#007358]">
-                <Play size={15} /> Start
-              </button>
-              <button type="button" onClick={() => void runSim('stop')} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e3e9e5] bg-white px-4 py-2 text-sm font-bold text-[#131a15] hover:bg-[#f4f7f5]">
-                <Pause size={15} /> Pause
-              </button>
-              <button type="button" onClick={() => void runSim('reset')} className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm font-bold text-red-700 hover:bg-red-100">
-                <RotateCcw size={15} /> Reset Match
-              </button>
-            </div>
-          </div>
+          <SimulatorPanel
+            simulator={overview?.simulator ?? null}
+            onAction={(action) => void runSim(action)}
+          />
+        )}
+
+        {section === 'diagnostics' && (
+          <DiagnosticsPanel
+            diagnostics={diagnostics}
+            running={diagRunning}
+            onRun={() => void runDiagnostics()}
+          />
         )}
       </main>
     </div>

@@ -5,6 +5,7 @@ const POLL_MS = 500; // how often a standby instance looks for new balls
 const STANDBY_TIMEOUT_MS = 420_000; // longer than the longest break (5 min pre-match + buffer)
 const MAX_DEMO_GAP_MS = 5000;
 const BOWLER_INTRO_PAUSE_MS = 6500;
+const DRS_PAUSE_MS = 6500;
 const BOUNDARY_PAUSE_MS = 2500;
 const WICKET_PAUSE_MS = 5000;
 const INNINGS_BREAK_MS = 60_000;
@@ -147,6 +148,23 @@ export class Simulator {
             } else if (timeoutOver && !after.done && after.innings === ball.innings) {
               this.matches.announceDelay(this.matchId, 'strategic', IPL_STRATEGIC_TIMEOUT_MS);
               next = IPL_STRATEGIC_TIMEOUT_MS;
+            } else if (
+              ball.wicket &&
+              (ball.wicket.type === 'lbw' || ball.wicket.type === 'caught' || ball.wicket.type === 'runout') &&
+              this.rng() < 0.35
+            ) {
+              this.matches.announceDelay(this.matchId, 'drs', DRS_PAUSE_MS);
+              next = DRS_PAUSE_MS;
+            } else if (
+              !ball.wicket &&
+              ball.isLegal &&
+              ball.runsBat === 0 &&
+              !ball.extras &&
+              this.rng() < 0.08
+            ) {
+              // Fielding side reviews a tight dot-ball pad appeal — 3rd umpire stays with NOT OUT (matches scorecard!).
+              this.matches.announceDelay(this.matchId, 'drs', DRS_PAUSE_MS);
+              next = DRS_PAUSE_MS;
             } else {
               const eventPause = ball.wicket ? WICKET_PAUSE_MS : ball.runsBat === 4 || ball.runsBat === 6 ? BOUNDARY_PAUSE_MS : 0;
               next = this.intervalMs + eventPause;
