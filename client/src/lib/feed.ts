@@ -70,8 +70,8 @@ export class LiveFeed {
     clearTimeout(this.retryTimer);
     this.o.onConnection(this.attempts ? 'reconnecting' : 'connecting');
     const envWs =
-      (import.meta.env.VITE_WS_URL ?? '').replace(/\/$/, '') ||
-      (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '').replace(/^http/, 'ws');
+      (import.meta.env.VITE_WS_URL ?? '').replace(/\/+$/, '') ||
+      (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '').replace(/^http/, 'ws');
     const base = this.o.url ?? (envWs || location.origin.replace(/^http/, 'ws'));
     const ws = new WebSocket(`${base}/ws?matchId=${encodeURIComponent(this.o.matchId)}&since=${this.last}`);
     this.ws = ws;

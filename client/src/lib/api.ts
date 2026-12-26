@@ -1,7 +1,7 @@
 import type { ChatMessageView, InningsSummaryView, LeaderboardEntry, MatchDetail, Session, TeamSide, TeamVoteKind, TeamVoteSnapshot, User } from '@/types/api';
 import { decryptAuthPayload, encryptAuthPayload } from './authCrypto';
 
-const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '');
 
 export class ApiError extends Error {
   constructor(readonly status: number, message: string) {
