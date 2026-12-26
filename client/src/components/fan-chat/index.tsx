@@ -115,7 +115,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
   const connection = useAppSelector((s) => s.match.connection);
   const [text, setText] = useState('');
   const [outbox, setOutbox] = useState<Outbox[]>([]);
-  const [floats, setFloats] = useState<{ id: number; emoji: string }[]>([]);
   const [nearBottom, setNearBottom] = useState(true);
   const [unseen, setUnseen] = useState(0);
   const [retryAt, setRetryAt] = useState(0);
@@ -123,7 +122,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
   const listRef = useRef<HTMLDivElement>(null);
   const lastKey = useRef('');
   const tempCounter = useRef(0);
-  const floatCounter = useRef(0);
 
   const history = useQuery({
     queryKey: ['chat', matchId],
@@ -188,7 +186,7 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
         key: `e-${ball.seq}`,
         tone,
         name: ball.batter.name,
-        over: `${ball.over}.${ball.ballInOver}`,
+        over: `${Math.max(0, ball.over - 1)}.${ball.ballInOver}`,
         at: Date.parse(ball.createdAt) || 0,
       });
     }
@@ -227,12 +225,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
     setUnseen(0);
   };
 
-  const floatReaction = (emoji: string) => {
-    const id = floatCounter.current++;
-    setFloats((prev) => [...prev, { id, emoji }]);
-    window.setTimeout(() => setFloats((prev) => prev.filter((item) => item.id !== id)), 900);
-  };
-
   const sendText = (raw: string) => {
     const value = plainText(raw);
     if (!value || retryLeft > 0 || send.isPending) return;
@@ -244,7 +236,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
     if (raw.trim() === text.trim()) setText('');
     send.mutate(value, {
       onSuccess: (data) => {
-        if (isReaction) floatReaction(value);
         dispatch(addChat(data.message));
         setOutbox((prev) => prev.filter((item) => item.tempId !== tempId));
         setNearBottom(true);
@@ -436,11 +427,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
       )}
 
       <div className="relative w-full min-w-0 border-t border-line bg-white px-2.5 pb-2.5 pt-2">
-        {floats.map((item) => (
-          <span key={item.id} className="pointer-events-none absolute right-5 bottom-full z-20 mb-2 animate-rise-up text-2xl" aria-hidden="true">
-            {item.emoji}
-          </span>
-        ))}
 
         {/* One touch row: all reactions lined up together, scrolling sideways. */}
         <div

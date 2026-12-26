@@ -333,14 +333,16 @@ export function HeroBoard({ view, derived }: Props) {
             />
           </div>
           <div className="relative z-10 w-full max-w-md rounded-3xl border border-white/15 bg-[#051510]/72 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.5)] backdrop-blur-md sm:p-7 md:max-w-3xl md:p-8">
-            <button
-              type="button"
-              onClick={() => setDismissedWinCycle(state.cycle)}
-              className="absolute top-3.5 right-3.5 z-20 inline-flex min-h-8 cursor-pointer items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[0.72rem] font-bold text-white backdrop-blur-sm transition hover:bg-white/20 sm:top-4 sm:right-4"
-              aria-label="Close celebration and view scorecard"
-            >
-              View Scorecard
-            </button>
+            <div className="mb-3 flex justify-end sm:mb-4">
+              <button
+                type="button"
+                onClick={() => setDismissedWinCycle(state.cycle)}
+                className="inline-flex min-h-8 cursor-pointer items-center rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-[0.72rem] font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+                aria-label="Close celebration and view scorecard"
+              >
+                View Scorecard
+              </button>
+            </div>
 
             <div className="grid grid-cols-1 items-center gap-5 md:grid-cols-[1.05fr_1fr] md:gap-8">
               {/* Left: Winner Hero */}

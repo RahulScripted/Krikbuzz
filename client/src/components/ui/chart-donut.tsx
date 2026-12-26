@@ -118,7 +118,7 @@ export function DonutChart({
       : {
           key: `s${active}`,
           value: formatValue(data[active].value),
-          label: `${data[active].label} · ${pct(data[active].value)}`,
+          label: `${data[active].label} | ${pct(data[active].value)}`,
         };
 
   const maskR = (r1 + r0) / 2;
@@ -179,7 +179,6 @@ export function DonutChart({
           onPointerLeave={() => setActive(null)}
           className="overflow-visible"
         >
-          <title>{title}</title>
           <defs>
             <mask id={`${uid}-sweep`}>
               <motion.circle

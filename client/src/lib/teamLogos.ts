@@ -1,3 +1,4 @@
+import cskLogo from '@/assets/svgs/chennai-super-kings.svg';
 import dcLogo from '@/assets/svgs/delhi-capitals.svg';
 import gtLogo from '@/assets/svgs/gujarat-titans.svg';
 import kkrLogo from '@/assets/svgs/kolkata-knight-riders.svg';
@@ -10,6 +11,7 @@ import srhLogo from '@/assets/svgs/sunrisers-hyderabad.svg';
 import { teamColor, teamShort } from './stats';
 
 const LOGOS: Record<string, string> = {
+  CSK: cskLogo,
   RCB: rcbLogo,
   KKR: kkrLogo,
   MI: miLogo,

@@ -67,13 +67,13 @@ export function useCelebrations(view: MatchView | null, derived: Derived | null)
         if (effectsEnabled) fireSixCannon();
         dispatch(showBanner({ id, tone: 'six', title: 'MAXIMUM SIX!', subtitle: `${ball.batter.name} launches it over the ropes` }));
         if (document.hidden) {
-          sendNotification(`Krikbuzz · SIX! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${ball.over}.${ball.ballInOver})`);
+          sendNotification(`Krikbuzz | SIX! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${Math.max(0, ball.over - 1)}.${ball.ballInOver})`);
         }
       } else if (ball.runsBat === 4) {
         // Boundaries keep the banner; confetti is saved for sixes, wickets and milestones.
         dispatch(showBanner({ id, tone: 'four', title: 'FOUR!', subtitle: `${ball.batter.name} finds the boundary` }));
         if (document.hidden) {
-          sendNotification(`Krikbuzz · FOUR! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${ball.over}.${ball.ballInOver})`);
+          sendNotification(`Krikbuzz | FOUR! ${ball.batter.name}`, `${ball.battingTeam} ${ball.score.runs}/${ball.score.wickets} (Over ${Math.max(0, ball.over - 1)}.${ball.ballInOver})`);
         }
       } else if (ball.wicket) {
         if (effectsEnabled) fireWicketBurst();

@@ -187,10 +187,7 @@ export function StatusPage({ code, title, message, onRetry, rain = false }: Prop
       {retryFailed && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-[95] flex justify-center px-3">
           <div className="pointer-events-auto flex w-full max-w-[420px] animate-rise-up items-center gap-3 rounded-[10px] bg-danger px-3.5 py-3 text-white shadow-[0_14px_40px_rgba(0,0,0,0.28)]" role="alert" aria-live="assertive">
-            <picture className="shrink-0">
-              <source srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.webp" type="image/webp" />
-              <img src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f62d/512.gif" alt="😭" width="32" height="32" />
-            </picture>
+            <span className="inline-flex size-8 shrink-0 items-center justify-center text-[1.5rem] leading-none" aria-hidden="true">😭</span>
             <span className="flex-1 text-[0.9rem] font-bold">Failed to load. Please try again.</span>
             <button
               type="button"

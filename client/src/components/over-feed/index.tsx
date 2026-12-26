@@ -180,9 +180,7 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
         <section aria-label={`Over ${shown.over}`}>
           <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded bg-[#f4f6f5] px-2.5 py-[7px]">
             <h3 className="flex flex-wrap items-baseline gap-x-1.5 text-[0.86rem] font-extrabold text-brand-dark">
-              <span>
-                {shownOverLabel} Over{shownOverLabel === 1 ? '' : 's'}
-              </span>
+              <span>Over: {shownOverLabel}</span>
               <span className="font-semibold text-[#c9d1cc]">|</span>
               <span className="text-ink">
                 {shown.runs} Run{shown.runs === 1 ? '' : 's'}
