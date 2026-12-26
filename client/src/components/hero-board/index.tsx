@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Trophy, X } from 'lucide-react';
 import CometDial from '@/components/comet-dial/CometDial';
 import Counter from '@/components/counter/Counter';
@@ -6,6 +7,7 @@ import ParticleRays from '@/components/particle-rays/ParticleRays';
 import { useAppSelector } from '@/store/hooks';
 import type { Derived, MatchView } from '@/lib/match';
 import { computePlayerOfMatch, projectedScore, requiredRunRate, teamShort } from '@/lib/stats';
+import { TeamBadge } from '@/ui/team-badge';
 import { CreaseTable } from './components/CreaseTable';
 import { PlayerOfMatch } from './components/PlayerOfMatch';
 
@@ -32,9 +34,9 @@ interface Props {
   derived: Derived;
 }
 
-const metricBox = 'rounded-lg border border-line bg-[#fafbfa] px-2.5 py-2';
+const metricBox = 'flex items-center justify-between rounded-lg border border-line bg-[#fafbfa] px-3 py-2 sm:flex-col sm:items-stretch sm:px-2.5 sm:py-2';
 const metricLabel = 'text-[0.68rem] font-semibold uppercase tracking-[0.04em] text-muted';
-const metricValue = 'mt-2.5 text-[1.15rem] font-extrabold text-center leading-none tabular-nums';
+const metricValue = 'text-[1.1rem] font-extrabold leading-none tabular-nums sm:mt-2.5 sm:text-center sm:text-[1.15rem]';
 
 export function HeroBoard({ view, derived }: Props) {
   const { state, cards, names, result, freeHit } = derived;
@@ -71,7 +73,7 @@ export function HeroBoard({ view, derived }: Props) {
         tea: 'Tea break',
         strategic: 'Strategic timeout',
         innings: 'Innings break',
-        celebration: 'Victory celebration',
+        celebration: 'Victory',
         announcement: 'Match announcement',
         toss: 'Toss complete',
       }[delay.reason]
@@ -101,12 +103,42 @@ export function HeroBoard({ view, derived }: Props) {
         : 'text-brand';
   const unit = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+  if (delay?.reason === 'announcement') {
+    return (
+      <section aria-label="Upcoming match" className="rounded-[10px] border border-line bg-white px-4 py-6 shadow-card sm:px-6">
+        <div className="mb-4 flex items-center justify-center">
+          <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-[0.68rem] font-extrabold uppercase tracking-[0.06em] text-[#1e3a8a]">
+            Match announcement
+          </span>
+        </div>
+        <div className="flex items-center justify-center gap-6 sm:gap-12">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <TeamBadge name={view.detail.teamA} size="xl" />
+            <span className="text-sm font-extrabold text-ink sm:text-base">{teamShort(view.detail.teamA)}</span>
+            <span className="hidden text-xs font-semibold text-muted sm:block">{view.detail.teamA}</span>
+          </div>
+          <span className="rounded-full bg-[#eef2ef] px-3.5 py-1.5 text-xs font-black uppercase tracking-[0.08em] text-muted">
+            vs
+          </span>
+          <div className="flex flex-col items-center gap-2 text-center">
+            <TeamBadge name={view.detail.teamB} size="xl" />
+            <span className="text-sm font-extrabold text-ink sm:text-base">{teamShort(view.detail.teamB)}</span>
+            <span className="hidden text-xs font-semibold text-muted sm:block">{view.detail.teamB}</span>
+          </div>
+        </div>
+        <p className="mt-4 text-center text-xs font-semibold text-muted">
+          Match {state.cycle} | Captains are heading out for the toss
+        </p>
+      </section>
+    );
+  }
+
   return (
     <section aria-label="Live scoreboard" className="flex flex-col gap-3">
       <div
         className={`grid gap-3 ${result ? '' : 'sm:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]'}`}
       >
-        <div className="flex flex-col rounded-[10px] border border-line bg-white px-4 py-4 shadow-card sm:px-5">
+        <div className="flex flex-col rounded-[10px] border border-line bg-white px-4 py-3 shadow-card sm:px-5 sm:py-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
               {freeHit && !result && (
@@ -115,8 +147,7 @@ export function HeroBoard({ view, derived }: Props) {
               </span>
             )}
               {delayText && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[0.68rem] font-extrabold uppercase tracking-[0.04em] text-[#1e3a8a]">
-                <span className="size-1.5 animate-dot rounded-full bg-[#1e3a8a]" aria-hidden="true" />
+              <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-[0.68rem] font-extrabold uppercase tracking-[0.04em] text-[#1e3a8a]">
                   {delayText}
                 </span>
               )}
@@ -126,43 +157,46 @@ export function HeroBoard({ view, derived }: Props) {
             </span>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-              <span className="mb-1.5 text-[1.35rem] font-extrabold leading-none tracking-[0.02em] text-ink">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 sm:mt-3">
+            <div className="flex w-full flex-col items-start gap-y-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-end sm:gap-x-3 sm:gap-y-1">
+              <TeamBadge name={names[inn.battingTeam]} size="lg" className="mb-0.5 hidden sm:block" />
+              <span className="text-[0.82rem] font-extrabold uppercase leading-none tracking-[0.06em] text-muted sm:mb-1.5 sm:text-[1.35rem] sm:tracking-[0.02em] sm:text-ink">
                 {teamShort(names[inn.battingTeam])}
               </span>
               <span className="sr-only">
                 {names[inn.battingTeam]} {inn.runs} for {inn.wickets} in {overs} overs
               </span>
-              <span className="inline-flex items-baseline leading-none tabular-nums" aria-hidden="true">
-                <Counter
-                  value={inn.runs}
-                  fontSize="clamp(2.4rem, 7vw, 3.4rem)"
-                  fontWeight={900}
-                  duration={0.6}
-                  bounce={0.15}
-                  stagger={0.03}
-                  className="tracking-[-0.04em] text-ink"
-                />
-                <Counter
-                  value={inn.wickets}
-                  prefix="/"
-                  fontSize="clamp(1.6rem, 4.5vw, 2.3rem)"
-                  fontWeight={900}
-                  duration={0.6}
-                  bounce={0.15}
-                  className="tracking-[-0.04em]"
-                  textColor="#9aa1a9"
-                />
-              </span>
-              <span className="mb-1 flex items-baseline gap-1 text-[0.85rem] font-medium tabular-nums text-muted">
-                <Counter value={Number(overs)} decimals={1} fontSize="inherit" duration={0.5} />
-                <span>ov</span>
-              </span>
+              <div className="flex w-full items-baseline justify-center gap-2.5 sm:w-auto sm:justify-start">
+                <span className="inline-flex items-baseline leading-none tabular-nums" aria-hidden="true">
+                  <Counter
+                    value={inn.runs}
+                    fontSize="clamp(3.6rem, 13vw, 4rem)"
+                    fontWeight={900}
+                    duration={0.6}
+                    bounce={0.15}
+                    stagger={0.03}
+                    className="tracking-[-0.04em] text-ink"
+                  />
+                  <Counter
+                    value={inn.wickets}
+                    prefix="/"
+                    fontSize="clamp(2.25rem, 8vw, 2.6rem)"
+                    fontWeight={900}
+                    duration={0.6}
+                    bounce={0.15}
+                    className="tracking-[-0.04em]"
+                    textColor="#9aa1a9"
+                  />
+                </span>
+                <span className="mb-1 flex items-baseline gap-1 text-[1.08rem] font-semibold tabular-nums text-muted sm:text-[0.85rem] sm:font-medium">
+                  <Counter value={Number(overs)} decimals={1} fontSize="inherit" duration={0.5} />
+                  <span>ov</span>
+                </span>
+              </div>
             </div>
 
             {lastBall && !result && (
-              <div className="flex flex-col items-center">
+              <div className="hidden flex-col items-center sm:flex">
                 <CometDial
                   value={ballSpeed}
                   min={75}
@@ -185,8 +219,8 @@ export function HeroBoard({ view, derived }: Props) {
             )}
           </div>
 
-          {/* The space below never moves, whether or not the chase bar shows. */}
-          <div className="mt-3 flex min-h-[2.75rem] flex-col gap-2">
+          {/* The space below never moves on desktop, whether or not the chase bar shows. */}
+          <div className="mt-2 flex flex-col gap-1.5 sm:mt-3 sm:min-h-[2.75rem] sm:gap-2">
             {result ? (
               <p className="text-[0.9rem] font-bold text-brand-dark">{result}</p>
             ) : needed !== null ? (
@@ -218,7 +252,7 @@ export function HeroBoard({ view, derived }: Props) {
             )}
           </div>
 
-          <dl className="mt-1 grid grid-cols-3 gap-2">
+          <dl className="mt-1 hidden grid-cols-3 gap-2 sm:grid">
             <div className={metricBox}>
               <dt className={metricLabel}>Current RR</dt>
               <dd className={`${metricValue} ${crrTone}`}>
@@ -263,9 +297,9 @@ export function HeroBoard({ view, derived }: Props) {
         {!result && <CreaseTable derived={derived} currentCard={currentCard} />}
       </div>
 
-      {result && dismissedWinCycle !== state.cycle && (
+      {result && dismissedWinCycle !== state.cycle && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#071a15] p-6 text-center text-white"
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071a15] p-6 text-center text-white"
           role="dialog"
           aria-modal="true"
           aria-label="Match winner celebration"
@@ -294,8 +328,12 @@ export function HeroBoard({ view, derived }: Props) {
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-[0.12em] text-[#7fe0c0] backdrop-blur-sm">
               <Trophy size={14} aria-hidden="true" /> Match Winner
             </span>
-            <div className="mt-6 grid size-28 place-items-center rounded-full border-2 border-[#ffcc00] bg-gradient-to-br from-[#009270] to-[#0b3d30] text-3xl font-black tracking-tight text-white shadow-[0_0_48px_rgba(255,204,0,0.45)] sm:size-32 sm:text-4xl">
-              {state.result?.winner ? teamShort(names[state.result.winner]) : 'TIE'}
+            <div className="mt-6 grid size-28 place-items-center rounded-full border-2 border-[#ffcc00] bg-white/10 p-3 shadow-[0_0_48px_rgba(255,204,0,0.45)] backdrop-blur-sm sm:size-32">
+              {state.result?.winner ? (
+                <TeamBadge name={names[state.result.winner]} size="xl" />
+              ) : (
+                <span className="text-3xl font-black text-white">TIE</span>
+              )}
             </div>
             <h2 className="mt-6 text-3xl font-black tracking-tight text-white sm:text-5xl">
               {state.result?.winner ? names[state.result.winner] : 'Match Tied'}
@@ -314,7 +352,8 @@ export function HeroBoard({ view, derived }: Props) {
               </p>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {potm && showPotm && !result && <PlayerOfMatch potm={potm} />}

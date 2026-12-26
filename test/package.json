@@ -6,11 +6,12 @@
     "test:auth": "playwright test --project=auth",
     "test:live-feed": "playwright test --project=live-feed",
     "test:predictions": "playwright test --project=predictions",
+    "test:tournament": "playwright test --project=tournament",
     "test:chat": "playwright test --project=chat",
     "test:ai": "playwright test --project=ai",
     "test:admin": "playwright test --project=admin",
     "test:ui": "playwright test --project=ui",
-    "test:all-features": "playwright test --project=auth --project=live-feed --project=predictions --project=chat --project=ai --project=admin --project=ui",
+    "test:all-features": "playwright test --project=auth --project=live-feed --project=predictions --project=tournament --project=chat --project=ai --project=admin --project=ui",
     "test:backend": "playwright test --project=backend",
     "test:uat": "playwright test --project=uat",
     "load": "npm --prefix ../server run load --"

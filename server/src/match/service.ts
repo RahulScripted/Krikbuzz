@@ -7,6 +7,7 @@ import type { Bus, DelayReason, TossEvent } from '../lib/bus.js';
 import { notFound } from '../lib/http.js';
 import { withTransaction, type Db } from '../db/pool.js';
 import { rowToRecord, toBallMessage, type BallMessage, type BallRow, type OverIntroMessage } from './messages.js';
+import { completeAndAdvanceFixture } from './tournament.js';
 
 const RING_SIZE = 2000; // recent balls kept in memory for fast reconnect replay
 
@@ -295,13 +296,78 @@ export class MatchService {
 
   private async nextCycle(matchId: string): Promise<number> {
     const live = this.get(matchId);
+    const finishedCards = buildScorecard(live.cycleBalls, live.players);
+    const finishedResult = live.state.result;
+    let nextTeams: { teamA: string; teamB: string } | null = null;
+    if (matchId === 'demo' && finishedResult && finishedCards.length > 0) {
+      const teamACard = finishedCards.find((c) => c.battingTeam === 'A');
+      const teamBCard = finishedCards.find((c) => c.battingTeam === 'B');
+      const winnerName = finishedResult.winner ? live.teamNames[finishedResult.winner] : live.teamNames.A;
+      const resultText = finishedResult.winner
+        ? `${winnerName} won by ${finishedResult.margin} ${finishedResult.by}`
+        : 'Match tied';
+
+      const allBatters = finishedCards.flatMap((c) => c.batting);
+      const allBowlers = finishedCards.flatMap((c) => c.bowling);
+      const topBat = [...allBatters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
+      const topBowl = [...allBowlers].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+
+      // Pick MVP by simple impact score: runs + 25 * wickets
+      const batScore = new Map<number, { name: string; runs: number; balls: number; wickets: number; bowRuns: number }>();
+      for (const b of allBatters) {
+        const cur = batScore.get(b.playerId) ?? { name: b.name, runs: 0, balls: 0, wickets: 0, bowRuns: 0 };
+        cur.runs += b.runs;
+        cur.balls += b.balls;
+        batScore.set(b.playerId, cur);
+      }
+      for (const bw of allBowlers) {
+        const cur = batScore.get(bw.playerId) ?? { name: bw.name, runs: 0, balls: 0, wickets: 0, bowRuns: 0 };
+        cur.wickets += bw.wickets;
+        cur.bowRuns += bw.runs;
+        batScore.set(bw.playerId, cur);
+      }
+      const mvp = [...batScore.values()].sort(
+        (a, b) => (b.runs + b.wickets * 25) - (a.runs + a.wickets * 25) || b.runs - a.runs,
+      )[0];
+      const mvpStat = mvp
+        ? mvp.wickets > 0 && mvp.runs > 0
+          ? `${mvp.runs} (${mvp.balls}) & ${mvp.wickets}/${mvp.bowRuns}`
+          : mvp.wickets > 0
+            ? `${mvp.wickets}/${mvp.bowRuns}`
+            : `${mvp.runs} (${mvp.balls})`
+        : null;
+
+      nextTeams = await completeAndAdvanceFixture(this.db, {
+        homeRuns: teamACard?.runs ?? 0,
+        homeWickets: teamACard?.wickets ?? null,
+        homeOvers: Number(teamACard?.overs ?? 20),
+        awayRuns: teamBCard?.runs ?? 0,
+        awayWickets: teamBCard?.wickets ?? null,
+        awayOvers: Number(teamBCard?.overs ?? 20),
+        winner: winnerName,
+        resultText,
+        mvpName: mvp?.name ?? null,
+        mvpStat,
+        topBatterName: topBat?.name ?? null,
+        topBatterStat: topBat ? `${topBat.runs} (${topBat.balls})` : null,
+        topBowlerName: topBowl?.name ?? null,
+        topBowlerStat: topBowl ? `${topBowl.wickets}/${topBowl.runs} (${topBowl.overs})` : null,
+        cycle: live.state.cycle,
+      });
+    }
     const r = await this.db.query<{ current_cycle: number }>(
-      `UPDATE matches SET current_cycle = current_cycle + 1
-       WHERE id = $1 AND current_cycle = $2 AND last_seq = $3 RETURNING current_cycle`,
-      [matchId, live.state.cycle, live.lastSeq],
+      nextTeams
+        ? `UPDATE matches SET current_cycle = current_cycle + 1, team_a = $4, team_b = $5
+           WHERE id = $1 AND current_cycle = $2 AND last_seq = $3 RETURNING current_cycle`
+        : `UPDATE matches SET current_cycle = current_cycle + 1
+           WHERE id = $1 AND current_cycle = $2 AND last_seq = $3 RETURNING current_cycle`,
+      nextTeams ? [matchId, live.state.cycle, live.lastSeq, nextTeams.teamA, nextTeams.teamB] : [matchId, live.state.cycle, live.lastSeq],
     );
     if (!r.rows[0]) throw new StaleStateError(matchId);
     const cycle = r.rows[0].current_cycle;
+    if (nextTeams) {
+      live.teamNames = { A: nextTeams.teamA, B: nextTeams.teamB };
+    }
     live.state = newMatch(cycle, live.oversPerInnings, live.squads);
     live.cycleBalls = [];
     live.delay = null;
@@ -411,8 +477,8 @@ export class MatchService {
         : { striker: { id: inn.strikerId, name: name(inn.strikerId) }, nonStriker: { id: inn.nonStrikerId, name: name(inn.nonStrikerId) } },
       nextDelivery: live.state.done ? null : this.nextDeliveryIntro(matchId),
       squads: {
-        [live.teamNames.A]: live.squads.A.map((p) => ({ id: p.id, name: p.name, bowlingStyle: p.bowlingStyle ?? null })),
-        [live.teamNames.B]: live.squads.B.map((p) => ({ id: p.id, name: p.name, bowlingStyle: p.bowlingStyle ?? null })),
+        [live.teamNames.A]: live.squads.A.map((p) => ({ id: p.id, name: p.name, bowlingStyle: p.bowlingStyle ?? null, battingHand: p.battingHand ?? 'right' })),
+        [live.teamNames.B]: live.squads.B.map((p) => ({ id: p.id, name: p.name, bowlingStyle: p.bowlingStyle ?? null, battingHand: p.battingHand ?? 'right' })),
       },
       scorecard: cards,
     };

@@ -120,7 +120,7 @@ export class SocialService {
               COUNT(p.points)::int AS scored,
               COUNT(*) FILTER (WHERE p.points = 10)::int AS exact
        FROM predictions p JOIN users u ON u.id = p.user_id
-       WHERE p.match_id = $1 ${scope === 'all' ? '' : 'AND p.cycle = $2'}
+       WHERE p.match_id = $1 AND NOT u.blocked ${scope === 'all' ? '' : 'AND p.cycle = $2'}
        GROUP BY u.id, u.name
        ORDER BY points DESC, exact DESC, picks DESC, u.name ASC
        LIMIT $${scope === 'all' ? 2 : 3}`,
@@ -263,7 +263,7 @@ export class SocialService {
     const r = await this.db.query<{ id: string; text: string; created_at: Date; user_id: string; name: string }>(
       `SELECT c.id, c.text, c.created_at, c.user_id, u.name
        FROM chat_messages c JOIN users u ON u.id = c.user_id
-       WHERE c.match_id = $1 AND c.status = 'ok'
+       WHERE c.match_id = $1 AND c.status = 'ok' AND NOT u.blocked
        ORDER BY c.id DESC LIMIT 50`,
       [matchId],
     );

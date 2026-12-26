@@ -4,7 +4,7 @@ import { StaleStateError, type MatchService } from './service.js';
 const POLL_MS = 500; // how often a standby instance looks for new balls
 const STANDBY_TIMEOUT_MS = 420_000; // longer than the longest break (5 min pre-match + buffer)
 const MAX_DEMO_GAP_MS = 5000;
-const BOWLER_INTRO_PAUSE_MS = 4000;
+const BOWLER_INTRO_PAUSE_MS = 6500;
 const BOUNDARY_PAUSE_MS = 2500;
 const WICKET_PAUSE_MS = 5000;
 const INNINGS_BREAK_MS = 60_000;

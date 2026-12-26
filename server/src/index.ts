@@ -7,6 +7,7 @@ import { DEMO_MATCH, seed } from './db/seed.js';
 import { createBus, RedisBus } from './lib/redis-bus.js';
 import { MatchService } from './match/service.js';
 import { Simulator } from './match/simulator.js';
+import { seedTournament } from './match/tournament.js';
 import { SocialService } from './social/service.js';
 import { GeminiAssistant } from './social/gemini.js';
 import { WsHub } from './ws/hub.js';
@@ -18,6 +19,13 @@ async function main() {
   const applied = await runMigrations(db, config.DB_SCHEMA);
   if (applied.length) console.log(`[db] applied migrations: ${applied.join(', ')}`);
   await seed(db, config);
+  await seedTournament(db);
+  await db.query(
+    `UPDATE matches SET team_a = f.team_a, team_b = f.team_b
+     FROM tournament_fixtures f
+     WHERE matches.id = $1 AND f.status = 'live' AND f.team_a IS NOT NULL AND f.team_b IS NOT NULL`,
+    [DEMO_MATCH.id],
+  );
 
   const bus = await createBus(config.REDIS_URL);
   if (config.REDIS_URL) console.log('[redis] shared event fan-out enabled');
@@ -42,6 +50,9 @@ async function main() {
     simulators,
     social,
     getOnlineCount: (matchId) => hub?.count(matchId) ?? 0,
+    onUserBlocked: (userId) => {
+      for (const id of matches.ids()) bus.emit('chatRemoved', { matchId: id, userId });
+    },
   });
   const server = http.createServer(app);
   hub = new WsHub(matches, bus);

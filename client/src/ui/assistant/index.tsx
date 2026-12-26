@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowUp, Mic, MicOff, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Mic, MicOff, X, Zap } from 'lucide-react';
 import { useMutation } from '@tanstack/react-query';
 import { useReducedMotion } from 'motion/react';
 import { api } from '@/lib/api';
@@ -129,7 +129,7 @@ export function Assistant() {
         >
           <header className="flex items-center gap-2.5 border-b border-line bg-[#f7faf8] px-3.5 py-3">
             <span className="grid size-8 place-items-center rounded-lg bg-brand text-white" aria-hidden="true">
-              <Sparkles size={16} />
+              <Zap size={16} />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-[0.9rem] font-extrabold text-ink">Krikbuzz Assistant</p>
@@ -241,19 +241,18 @@ export function Assistant() {
               onFocus={(e) => e.currentTarget.matches(':focus-visible') && burst()}
               aria-expanded={false}
               aria-label="Open Krikbuzz assistant"
-              className="flower-cta relative z-10 grid size-[76px] place-items-center rounded-full text-center text-white outline-none transition-transform duration-300 ease-out hover:scale-105 active:scale-95 sm:size-[92px]"
+              className="flower-cta relative z-10 grid size-[54px] place-items-center rounded-full text-center text-white outline-none transition-transform duration-300 ease-out hover:scale-105 active:scale-95 sm:size-[62px]"
             >
               <svg
                 aria-hidden="true"
                 viewBox="-50 -50 100 100"
-                className="flower-cta-shape absolute inset-0 size-full drop-shadow-[0_10px_24px_rgba(0,146,112,0.34)]"
+                className="flower-cta-shape absolute inset-0 size-full drop-shadow-[0_8px_18px_rgba(0,146,112,0.34)]"
               >
                 <path d={BURST_PATH} className="fill-brand" />
                 <circle r="35" fill="none" strokeWidth="0.8" strokeDasharray="1.6 2.4" className="stroke-white/40" />
               </svg>
-              <span className="relative flex flex-col items-center gap-0.5 text-[10px] font-extrabold uppercase leading-tight tracking-[0.12em] sm:text-[11px]">
-                <Sparkles size={15} aria-hidden="true" />
-                Ask AI
+              <span className="relative text-[9px] font-extrabold uppercase leading-none tracking-[0.14em] sm:text-[10px]">
+                KRIQ
               </span>
             </button>
           </span>

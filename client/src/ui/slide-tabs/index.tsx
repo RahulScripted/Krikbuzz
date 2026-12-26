@@ -27,7 +27,10 @@ export function SlideTabs({ tabs, value, onChange, ariaLabel, className = '', va
 
   const placeAt = (id: string) => {
     const el = items.current.get(id);
-    if (!el) return;
+    if (!el) {
+      setIndicator((prev) => ({ ...prev, ready: false }));
+      return;
+    }
     setIndicator({ left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, ready: true });
   };
 

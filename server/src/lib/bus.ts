@@ -26,6 +26,7 @@ export interface BusEvents {
   overIntro: [OverIntroMessage];
   batterIntro: [BatterIntroMessage];
   chat: [ChatMessage];
+  chatRemoved: [{ matchId: string; userId: string }];
   commentary: [{ matchId: string; seq: number; text: string }];
   leaderboard: [{ matchId: string; cycle: number; innings: number; over: number; bucket: string }];
   inningsSummary: [{ matchId: string; cycle: number; innings: number; summary: string; highlights: string[] }];

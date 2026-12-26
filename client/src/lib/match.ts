@@ -50,7 +50,7 @@ export interface Derived {
 
 const squadsOf = (d: MatchDetail): Squads => {
   const side = (team: 'A' | 'B', name: string): Player[] =>
-    (d.squads[name] ?? []).map((p, i) => ({ id: p.id, name: p.name, team, battingOrder: i + 1, bowlingStyle: p.bowlingStyle }));
+    (d.squads[name] ?? []).map((p, i) => ({ id: p.id, name: p.name, team, battingOrder: i + 1, bowlingStyle: p.bowlingStyle, battingHand: p.battingHand ?? 'right' }));
   return { A: side('A', d.teamA), B: side('B', d.teamB) };
 };
 

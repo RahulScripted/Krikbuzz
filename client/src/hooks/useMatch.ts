@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LiveFeed } from '@/lib/feed';
 import { ApiError, api } from '@/lib/api';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
-import { addChat, addCommentary, appendBalls, loadCommentary, loadMatch, setBatterIntro, setConnection, setDelay, setOverIntro, setPaused, setToss } from '@/store/matchSlice';
+import { addChat, addCommentary, appendBalls, loadCommentary, loadMatch, removeChatByUser, setBatterIntro, setConnection, setDelay, setOverIntro, setPaused, setToss } from '@/store/matchSlice';
 import { useMatchQuery } from './useQueries';
 
 export function useMatch(matchId: string) {
@@ -40,10 +40,16 @@ export function useMatch(matchId: string) {
       onBalls: (balls) => dispatch(appendBalls(balls)),
       onConnection: (state) => dispatch(setConnection(state)),
       onPaused: (value) => dispatch(setPaused(value)),
-      onDelay: (value) => dispatch(setDelay(value)),
+      onDelay: (value) => {
+        dispatch(setDelay(value));
+        if (value?.reason === 'announcement' || value?.reason === 'toss') {
+          void retry();
+        }
+      },
       onToss: (value) => dispatch(setToss(value)),
       onReset: retry,
       onChat: (message) => dispatch(addChat(message)),
+      onChatRemoved: (userId) => dispatch(removeChatByUser(userId)),
       onCommentary: (message) => dispatch(addCommentary(message)),
       onOverIntro: (message) => dispatch(setOverIntro(message)),
       onBatterIntro: (message) => dispatch(setBatterIntro(message)),

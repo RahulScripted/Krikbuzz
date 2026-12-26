@@ -53,8 +53,9 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
       ? picked : introPending ? null : current?.over ?? null;
   const shownOverLabel = shown ? shown.over : null;
   const openingBowler = currentIntro?.bowler.name ?? derived.bowler?.name;
+  const awaitingToss = preMatchDelay?.reason === 'announcement';
   // The crease intro carries the opening bowler and his figures in one line.
-  const inningsIntro = inningsStart && derived.striker && derived.nonStriker && openingBowler
+  const inningsIntro = !awaitingToss && inningsStart && derived.striker && derived.nonStriker && openingBowler
     ? `${derived.striker} and ${derived.nonStriker} are at the crease. ${derived.striker} is on strike. ${openingBowler} [0.0-0-0-0] comes into the attack.`
     : null;
   // Bowler figures at the start of the shown over: overs-maidens-runs-wickets.
@@ -116,26 +117,19 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.72rem] font-extrabold uppercase tracking-[0.06em] text-white">
-              {preMatchDelay.reason === 'toss' ? 'Toss update' : 'Next match'}
+              {preMatchDelay.reason === 'toss' ? 'Toss complete' : 'Next match toss'}
             </span>
             <span className="text-[0.8rem] font-semibold text-white/95">
               {preMatchDelay.reason === 'toss' && activeToss
                 ? activeToss.summary
-                : `Match ${derived.state.cycle}: ${view.detail.teamA} vs ${view.detail.teamB}. Toss coming up shortly.`}
+                : `Match ${derived.state.cycle}: ${view.detail.teamA} vs ${view.detail.teamB} — captains are heading out for the toss.`}
             </span>
           </div>
           <span className="shrink-0 text-[0.95rem] font-extrabold tabular-nums text-[#7fe0c0]">
-            {preMatchDelay.reason === 'toss' ? '1st ball in ' : 'Toss in '}
+            {preMatchDelay.reason === 'toss' ? '' : 'Toss in '}
             {String(Math.floor(preMatchLeft / 60)).padStart(2, '0')}:{String(preMatchLeft % 60).padStart(2, '0')}
           </span>
         </section>
-      )}
-
-      {activeToss && (
-        <div className="mb-2 rounded border border-[#e3ece8] bg-[#f7faf8] px-2.5 py-1.5 text-[0.82rem] leading-relaxed text-ink" role="status">
-          <strong className="mr-1.5 font-extrabold uppercase tracking-[0.04em] text-brand-dark">Toss</strong>
-          <span>{activeToss.summary}</span>
-        </div>
       )}
 
       {inningsIntro && (
@@ -144,15 +138,15 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
         </p>
       )}
 
-      {batterIntroText && (
+      {!awaitingToss && batterIntroText && (
         <p className="mb-2 px-1 py-1.5 text-[0.84rem] font-normal leading-relaxed text-ink" role="status" aria-live="polite">
           {batterIntroText}
         </p>
       )}
 
-      {!shown && <EmptyState compact title="No balls yet" description="The first ball is about to be bowled." />}
+      {!awaitingToss && !shown && <EmptyState compact title="No balls yet" description="The first ball is about to be bowled." />}
 
-      {shown && (
+      {!awaitingToss && shown && (
         <section aria-label={`Over ${shown.over}`}>
           <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 rounded bg-[#f4f6f5] px-2.5 py-[7px]">
             <h3 className="flex flex-wrap items-baseline gap-x-1.5 text-[0.86rem] font-extrabold text-brand-dark">
@@ -184,6 +178,13 @@ export function OverFeed({ view, derived }: { view: MatchView; derived: Derived 
             <p className="border-t border-[#f1f3f2] px-1 pt-2.5 pb-1 text-[0.84rem] font-normal leading-relaxed text-ink" role="status" aria-live="polite">
               {bowlerIntro}
             </p>
+          )}
+
+          {activeToss && shown.innings === 1 && shown.over === 1 && (
+            <div className="mt-1.5 flex items-baseline gap-2 rounded border border-[#e3ece8] bg-[#f7faf8] px-2.5 py-1.5 text-[0.82rem] leading-relaxed text-ink" role="status">
+              <strong className="shrink-0 font-extrabold uppercase tracking-[0.04em] text-brand-dark">Toss:</strong>
+              <span>{activeToss.summary}</span>
+            </div>
           )}
         </section>
       )}

@@ -24,7 +24,7 @@ export interface MatchDetail {
   lastSeq: number;
   cycleStartSeq: number;
   nextDelivery?: OverIntroMessage | null;
-  squads: Record<string, { id: number; name: string; bowlingStyle?: string | null }[]>;
+  squads: Record<string, { id: number; name: string; bowlingStyle?: string | null; battingHand?: 'right' | 'left' }[]>;
 }
 
 export interface ChatMessageView {
@@ -70,6 +70,8 @@ export type MatchTab =
   | 'overs'
   | 'graphs'
   | 'predictions'
+  | 'tournament'
+  | 'past'
   | 'chat'
   | 'info';
 

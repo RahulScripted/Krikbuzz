@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Mic, Sparkles } from 'lucide-react';
+import { Mic, Zap } from 'lucide-react';
 import { SAMPLE_QUESTIONS } from './data/sampleQuestions';
 import { api } from '@/lib/api';
 import { useAuthGate } from '@/hooks/useAuthGate';
@@ -48,7 +48,7 @@ export function AskAI({ matchId }: { matchId: string }) {
     <section className="rounded-lg border border-line bg-white p-3" aria-labelledby="ask-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
         <h2 id="ask-title" className="inline-flex items-center gap-1.5 text-base font-extrabold text-gray-900">
-          <Sparkles size={17} aria-hidden="true" /> Ask the Match AI
+          <Zap size={17} aria-hidden="true" /> Ask the Match AI
         </h2>
       </div>
 
@@ -95,7 +95,7 @@ export function AskAI({ matchId }: { matchId: string }) {
           disabled={ask.isPending || q.trim().length === 0}
           aria-label="Ask AI"
         >
-          <Sparkles size={16} aria-hidden="true" />
+          <Zap size={16} aria-hidden="true" />
         </button>
       </form>
 

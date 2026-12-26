@@ -6,10 +6,20 @@ export function teamShort(name: string): string {
   const known: Record<string, string> = {
     'India': 'IND',
     'Sri Lanka': 'SL',
-    'Bengaluru Blasters': 'BLR',
-    'Kolkata Comets': 'KOL',
-    'Mumbai Mavericks': 'MUM',
-    'Chennai Chargers': 'CHE',
+    'Royal Challengers Bengaluru': 'RCB',
+    'Kolkata Knight Riders': 'KKR',
+    'Mumbai Indians': 'MI',
+    'Chennai Super Kings': 'CSK',
+    'Sunrisers Hyderabad': 'SRH',
+    'Rajasthan Royals': 'RR',
+    'Gujarat Titans': 'GT',
+    'Punjab Kings': 'PBKS',
+    'Delhi Capitals': 'DC',
+    'Lucknow Super Giants': 'LSG',
+    'Bengaluru Blasters': 'RCB',
+    'Kolkata Comets': 'KKR',
+    'Mumbai Mavericks': 'MI',
+    'Chennai Chargers': 'CSK',
   };
   if (known[n]) return known[n];
   const words = n.split(/\s+/).filter(Boolean);

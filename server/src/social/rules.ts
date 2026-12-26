@@ -96,6 +96,9 @@ export type AskIntent =
 export function askIntent(question: string): AskIntent {
   const q = question.toLowerCase().replace(/\s+/g, ' ').trim();
   if (!q) return 'unknown';
+  if (/\b(world cup|football|soccer|fifa|nba|olympics|tennis|election|president|prime minister|weather|bitcoin|crypto|stock|movie|19\d{2}|20[01]\d)\b/.test(q)) {
+    return 'unknown';
+  }
   if (/\b(result|who won|winner|who wins|who won the match)\b/.test(q)) return 'result';
   if (/\b(last over|previous over)\b/.test(q)) return 'last_over';
   if (/\b(top scorer|top run|most runs|highest scorer|leading scorer|most run)\b/.test(q)) return 'top_scorer';

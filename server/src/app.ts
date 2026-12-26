@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import type { MatchService } from './match/service.js';
 import type { Simulator } from './match/simulator.js';
+import { getFixtureDetails, getTournamentSnapshot } from './match/tournament.js';
 import type { SocialService } from './social/service.js';
 
 const LATENCY_WINDOW = 500;
@@ -120,9 +121,10 @@ export interface AppDeps {
   simulators: Map<string, Simulator>;
   social: SocialService;
   getOnlineCount?: (matchId: string) => number;
+  onUserBlocked?: (userId: string) => void;
 }
 
-export function createApp({ config, db, matches, simulators, social, getOnlineCount }: AppDeps) {
+export function createApp({ config, db, matches, simulators, social, getOnlineCount, onUserBlocked }: AppDeps) {
   const app = express();
   const latencies: number[] = [];
   let totalRequests = 0;
@@ -141,10 +143,10 @@ export function createApp({ config, db, matches, simulators, social, getOnlineCo
       if (res.statusCode >= 500) errorCount += 1;
       latencies.push(durationMs);
       if (latencies.length > LATENCY_WINDOW) latencies.shift();
-      if (config.APP_ENV !== 'test') {
+      if (config.APP_ENV !== 'test' && res.statusCode >= 500) {
         console.log(JSON.stringify({
           ts: new Date().toISOString(),
-          level: res.statusCode >= 500 ? 'error' : 'info',
+          level: 'error',
           correlationId,
           method: req.method,
           path: req.path,
@@ -180,6 +182,23 @@ export function createApp({ config, db, matches, simulators, social, getOnlineCo
   app.get('/api/metrics', (_req, res) => {
     res.json(getMetrics());
   });
+  app.get('/api/tournament', async (_req, res) => {
+    res.json(await getTournamentSnapshot(db));
+  });
+
+  app.get('/api/tournament/fixtures/:id/details', async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      res.status(400).json({ error: 'bad_request', message: 'Invalid fixture id.' });
+      return;
+    }
+    const details = await getFixtureDetails(db, id);
+    if (!details) {
+      res.status(404).json({ error: 'not_found', message: 'Fixture not found.' });
+      return;
+    }
+    res.json(details);
+  });
   app.use('/api/auth', authNoStore(), authRoutes(db, config.JWT_SECRET));
   app.use('/api/admin', authNoStore(), adminRoutes({
     db,
@@ -187,6 +206,7 @@ export function createApp({ config, db, matches, simulators, social, getOnlineCo
     matches,
     simulators,
     getOnlineCount: getOnlineCount ?? (() => 0),
+    onUserBlocked,
     getMetrics,
   }));
   app.use('/api/matches', matchRoutes(matches, simulators, social));

@@ -20,30 +20,31 @@ export function InningsBreak({ derived }: { derived: Derived }) {
 
   if (!breaking) return null;
 
-  const first = derived.cards.find((c) => c.innings === 1);
   const chase = derived.state.current.innings === 2 ? derived.state.current : null;
   const names = derived.names;
-  const finished = first
-    ? `${names[first.battingTeam]} finished on ${first.runs}/${first.wickets} in ${first.overs} overs.`
-    : 'The first innings is complete.';
+  const oversTotal = derived.state.oversPerInnings;
+  const needed = chase?.target != null ? Math.max(0, chase.target - chase.runs) : null;
+  const ballsLeft = chase ? Math.max(1, oversTotal * 6 - chase.legalBalls) : oversTotal * 6;
+  const rrr = needed != null ? (needed / (ballsLeft / 6)).toFixed(2) : null;
   const minutes = Math.floor(left / 60);
   const seconds = left % 60;
 
   return (
     <section
       className="mb-2.5 flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border border-brand/30 bg-[#0b2a22] px-4 py-2.5 text-white shadow-sm"
-      aria-label="Innings break"
+      aria-label="2nd Innings Begins"
       role="status"
       aria-live="polite"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.72rem] font-extrabold uppercase tracking-[0.06em] text-white">
           <Timer size={13} aria-hidden="true" />
-          Innings break
+          2nd Innings
         </span>
-        <span className="text-[0.8rem] font-semibold text-white/90">
-          {finished}
-          {chase?.target != null && ` ${names[chase.battingTeam]} need ${Math.max(0, chase.target - chase.runs)} to win.`}
+        <span className="text-[0.8rem] font-semibold text-white/95">
+          {chase && needed != null && rrr != null
+            ? `2nd Innings Begins — ${names[chase.battingTeam]} require ${needed} runs to win at ${rrr} RPO.`
+            : '2nd Innings Begins shortly.'}
         </span>
       </div>
       <div

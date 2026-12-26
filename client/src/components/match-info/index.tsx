@@ -26,7 +26,7 @@ export function MatchInfo({ view }: { view: MatchView }) {
   const { detail } = view;
   const teams = [detail.teamA, detail.teamB];
   const rows: InfoRow[] = [
-    { label: 'Match', value: `${detail.teamA} vs ${detail.teamB} • Live T20 • Match #${detail.cycle}` },
+    { label: 'Match', value: `${detail.teamA} vs ${detail.teamB}` },
     ...MATCH_INFO,
   ];
 

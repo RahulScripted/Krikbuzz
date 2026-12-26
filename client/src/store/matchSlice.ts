@@ -9,6 +9,7 @@ export interface MatchSliceState {
   connection: Connection;
   paused: boolean;
   tab: MatchTab;
+  selectedPastMatchId: number | null;
   announcement: string;
   effectsEnabled: boolean;
   banner: CelebrationBanner | null;
@@ -28,6 +29,7 @@ const initialState: MatchSliceState = {
   connection: 'connecting',
   paused: false,
   tab: 'live',
+  selectedPastMatchId: null,
   announcement: '',
   effectsEnabled: true,
   banner: null,
@@ -81,6 +83,9 @@ const matchSlice = createSlice({
       if (state.chat.some((m) => m.id === action.payload.id)) return;
       state.chat = [...state.chat, action.payload].slice(-500);
     },
+    removeChatByUser(state, action: PayloadAction<string>) {
+      state.chat = state.chat.filter((m) => m.user.id !== action.payload);
+    },
     loadCommentary(state, action: PayloadAction<{ seq: number; text: string }[]>) {
       for (const item of action.payload) state.commentary[item.seq] = item.text;
     },
@@ -89,6 +94,11 @@ const matchSlice = createSlice({
     },
     setTab(state, action: PayloadAction<MatchTab>) {
       state.tab = action.payload;
+      if (action.payload !== 'past') state.selectedPastMatchId = null;
+    },
+    openPastMatch(state, action: PayloadAction<number | null>) {
+      state.tab = 'past';
+      state.selectedPastMatchId = action.payload;
     },
     setAnnouncement(state, action: PayloadAction<string>) {
       state.announcement = action.payload;
@@ -118,9 +128,11 @@ export const {
   setBatterIntro,
   loadChat,
   addChat,
+  removeChatByUser,
   loadCommentary,
   addCommentary,
   setTab,
+  openPastMatch,
   setAnnouncement,
   toggleEffects,
   showBanner,

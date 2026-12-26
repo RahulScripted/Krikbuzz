@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { ArrowDown, Loader2, MessageSquare, RotateCcw, Send, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowDown, Loader2, MessageSquare, RotateCcw, Send, ShieldAlert, Zap } from 'lucide-react';
 import { ApiError, api } from '@/lib/api';
 import { useAuthGate } from '@/hooks/useAuthGate';
 import { mark } from '@/lib/match';
@@ -119,7 +119,7 @@ const toneStyle: Record<'four' | 'six' | 'wicket', string> = {
   wicket: 'border-danger text-danger',
 };
 
-export function FanChat({ matchId }: { matchId: string }) {
+export function FanChat({ matchId, readOnly = false }: { matchId: string; readOnly?: boolean }) {
   const { user, loading } = useAuthGate();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
@@ -367,12 +367,12 @@ export function FanChat({ matchId }: { matchId: string }) {
                 aria-label={`${eventLabel} by ${row.name} at over ${row.over}`}
               >
                 <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-white" aria-hidden="true">
-                  <Sparkles size={13} />
+                  <Zap size={13} />
                 </span>
                 <div className="flex max-w-[82%] flex-col items-start">
                   <p className="mb-0.5 text-[0.68rem] font-bold text-brand-dark">Krikbuzz AI</p>
                   <p className={`rounded-2xl rounded-bl-md border px-3 py-1.5 text-[0.8rem] font-bold leading-snug ${eventBg}`}>
-                    {eventLabel} · {row.name} · Over {row.over}
+                    {eventLabel} | {row.name} | Over {row.over}
                   </p>
                 </div>
               </div>
@@ -466,10 +466,10 @@ export function FanChat({ matchId }: { matchId: string }) {
             <button
               key={item.emoji}
               type="button"
-              disabled={sending || rateLimited}
+              disabled={readOnly || sending || rateLimited}
               onClick={() => react(item.emoji)}
               aria-label={`Send ${item.label} reaction`}
-              title={item.label}
+              title={readOnly ? 'Match already ended' : item.label}
               className="relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-line bg-[#f7f9f8] px-1.5 transition-colors hover:border-brand hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
             >
               <EmojiImage code={item.code} emoji={item.emoji} label="" size={24} />
@@ -486,14 +486,16 @@ export function FanChat({ matchId }: { matchId: string }) {
             value={text}
             maxLength={280}
             onChange={(e) => setText(e.target.value)}
-            placeholder={rateLimited ? `Wait ${retryLeft}s before sending…` : 'Say something about the match…'}
+            placeholder={readOnly ? 'Match already ended — chat is closed' : rateLimited ? `Wait ${retryLeft}s before sending…` : 'Say something about the match…'}
             aria-label="Your message"
-            disabled={sending || rateLimited}
+            title={readOnly ? 'Match already ended' : undefined}
+            disabled={readOnly || sending || rateLimited}
           />
           <button
             type="submit"
             className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white transition-colors hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-50"
-            disabled={sending || rateLimited || text.trim().length === 0}
+            disabled={readOnly || sending || rateLimited || text.trim().length === 0}
+            title={readOnly ? 'Match already ended' : undefined}
             aria-label="Send message"
           >
             {sending ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}

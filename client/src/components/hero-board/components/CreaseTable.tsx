@@ -43,6 +43,19 @@ export function CreaseTable({ derived, currentCard }: Props) {
     ? currentCard?.bowling.find((line) => line.name === bowlerName) ?? null
     : null;
 
+  const battingSquad = derived.state.squads[derived.state.current.battingTeam];
+  const bowlingSquad = derived.state.squads[derived.state.current.battingTeam === 'A' ? 'B' : 'A'];
+  const batterRole = (name: string) => {
+    const hand = battingSquad.find((p) => p.name === name)?.battingHand;
+    return hand === 'left' ? 'Left-hand batter' : 'Right-hand batter';
+  };
+  const bowlerStyle = bowlerName
+    ? (overIntro?.bowler.name === bowlerName ? overIntro.bowler.bowlingStyle : null)
+      ?? bowlingSquad.find((p) => p.name === bowlerName)?.bowlingStyle
+      ?? derived.bowler?.bowlingStyle
+      ?? null
+    : null;
+
   return (
     <div className="flex flex-col rounded-[10px] border border-line bg-white px-4 py-3.5 shadow-card">
       <div>
@@ -54,18 +67,21 @@ export function CreaseTable({ derived, currentCard }: Props) {
             return (
               <li className="flex items-center gap-2.5 py-1.5" key={name}>
                 <PlayerAvatar name={name} />
-                <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <PlayerName name={name} team={battingTeam} className="truncate text-[0.9rem]" />
-                  {i === 0 && (
-                    <span
-                      className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-brand-dark"
-                      title="On strike"
-                    >
-                      <BatIcon className="size-3" />
-                      <span className="sr-only">(on strike)</span>
-                    </span>
-                  )}
-                </span>
+                <div className="min-w-0 flex-1">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <PlayerName name={name} team={battingTeam} className="truncate text-[0.9rem]" />
+                    {i === 0 && (
+                      <span
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-brand-soft px-1.5 py-0.5 text-brand-dark"
+                        title="On strike"
+                      >
+                        <BatIcon className="size-3" />
+                        <span className="sr-only">(on strike)</span>
+                      </span>
+                    )}
+                  </span>
+                  <p className="truncate text-[0.7rem] font-medium text-muted">{batterRole(name)}</p>
+                </div>
                 <span className={figure}>{l?.runs ?? 0}</span>
                 <span className="w-8 text-right text-[0.82rem] tabular-nums text-muted">({l?.balls ?? 0})</span>
               </li>
@@ -79,7 +95,12 @@ export function CreaseTable({ derived, currentCard }: Props) {
           <p className={label}>Bowling</p>
           <div className="flex items-center gap-2.5 py-1.5">
             <PlayerAvatar name={bowlerName} />
-            <PlayerName name={bowlerName} team={bowlingTeam} className="min-w-0 flex-1 truncate text-[0.9rem]" />
+            <div className="min-w-0 flex-1">
+              <PlayerName name={bowlerName} team={bowlingTeam} className="block truncate text-[0.9rem]" />
+              {bowlerStyle && (
+                <p className="truncate text-[0.7rem] font-medium text-muted">{bowlerStyle}</p>
+              )}
+            </div>
             <span className={figure}>
               {bowlingLine?.wickets ?? 0}/{bowlingLine?.runs ?? 0}
             </span>

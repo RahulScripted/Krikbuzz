@@ -48,6 +48,91 @@ async function request<T>(path: string, options: { token?: string; body?: unknow
 
 export const api = {
   match: (id: string) => request<MatchDetail>(`/matches/${encodeURIComponent(id)}`),
+  tournament: () => request<{
+    teams: Array<{ id: string; name: string; short: string; group: 'A' | 'B'; color: string }>;
+    fixtures: Array<{
+      id: number;
+      stage: 'group' | 'semi' | 'third' | 'final';
+      groupId: 'A' | 'B' | null;
+      label: string;
+      teamA: string | null;
+      teamB: string | null;
+      homeRuns: number | null;
+      homeWickets: number | null;
+      homeOvers: number | null;
+      awayRuns: number | null;
+      awayWickets: number | null;
+      awayOvers: number | null;
+      winner: string | null;
+      resultText: string | null;
+      mvpName: string | null;
+      mvpStat: string | null;
+      topBatterName: string | null;
+      topBatterStat: string | null;
+      topBowlerName: string | null;
+      topBowlerStat: string | null;
+      cycle: number | null;
+      status: 'upcoming' | 'live' | 'completed';
+    }>;
+    groupA: Array<{
+      team: { id: string; name: string; short: string; group: 'A' | 'B'; color: string };
+      played: number; won: number; lost: number; points: number; nrr: number; qualified: boolean;
+    }>;
+    groupB: Array<{
+      team: { id: string; name: string; short: string; group: 'A' | 'B'; color: string };
+      played: number; won: number; lost: number; points: number; nrr: number; qualified: boolean;
+    }>;
+    activeFixture: { id: number; label: string; teamA: string | null; teamB: string | null } | null;
+    champion: string | null;
+    runnerUp: string | null;
+    thirdPlace: string | null;
+  }>('/tournament'),
+  fixtureDetails: (id: number) => request<{
+    fixture: {
+      id: number;
+      stage: 'group' | 'semi' | 'third' | 'final';
+      groupId: 'A' | 'B' | null;
+      label: string;
+      teamA: string | null;
+      teamB: string | null;
+      homeRuns: number | null;
+      homeWickets: number | null;
+      homeOvers: number | null;
+      awayRuns: number | null;
+      awayWickets: number | null;
+      awayOvers: number | null;
+      winner: string | null;
+      resultText: string | null;
+      mvpName: string | null;
+      mvpStat: string | null;
+      topBatterName: string | null;
+      topBatterStat: string | null;
+      topBowlerName: string | null;
+      topBowlerStat: string | null;
+      cycle: number | null;
+      status: 'upcoming' | 'live' | 'completed';
+    };
+    squads: {
+      A: Array<{ id: number; name: string; bowlingStyle: string | null; battingHand: 'right' | 'left' }>;
+      B: Array<{ id: number; name: string; bowlingStyle: string | null; battingHand: 'right' | 'left' }>;
+    };
+    cards: Array<import('./scorecard').InningsCard>;
+    balls: Array<{
+      seq: number;
+      innings: 1 | 2;
+      over: number;
+      ballInOver: number;
+      runsBat: number;
+      extrasType: 'wide' | 'noball' | 'bye' | 'legbye' | 'penalty' | null;
+      extrasRuns: number;
+      wicket: 'bowled' | 'caught' | 'lbw' | 'runout' | 'stumped' | null;
+      isLegal: boolean;
+      batterName: string;
+      bowlerName: string;
+      bowlerStyle: string | null;
+      commentary: string;
+    }>;
+  }>(`/tournament/fixtures/${id}/details`),
   commentary: (id: string, since: number, cycle: number) =>
     request<{ commentary: { seq: number; text: string }[] }>(
       `/matches/${encodeURIComponent(id)}/commentary?since=${since}&cycle=${cycle}`,

@@ -49,6 +49,7 @@ export class WsHub {
     bus.on('overIntro', (intro) => this.broadcast(intro.matchId, intro));
     bus.on('batterIntro', (intro) => this.broadcast(intro.matchId, intro));
     bus.on('chat', (message) => this.broadcast(message.matchId, message));
+    bus.on('chatRemoved', ({ matchId, userId }) => this.broadcast(matchId, { type: 'chatRemoved', matchId, userId }));
     bus.on('commentary', ({ matchId, seq, text }) => this.broadcast(matchId, { type: 'commentary', matchId, seq, text }));
     bus.on('leaderboard', ({ matchId, cycle, over, bucket }) =>
       this.broadcast(matchId, { type: 'leaderboard', matchId, cycle, over, bucket }),

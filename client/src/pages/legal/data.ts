@@ -17,14 +17,14 @@ export const LEGAL_DOCS = {
     title: 'Privacy Policy',
     intro:
       'This policy explains what Krikbuzz Live collects, why we collect it, and the choices you have. It applies to the website and the live match centre.',
-    updated: '23 December 2026',
+    updated: '26 December 2026',
     blocks: [
       {
         heading: '1. What we collect',
         body: [
-          'Account data: your email address, your display name and your role (fan or admin).',
-          'Fan chat data: the messages you post in a fan room, with the room name and the time.',
-          'Usage data: the match pages you open and basic device and browser details.',
+          'Account data: your email address, your display name, and your role (fan or admin). Authentication payloads are encrypted in transit with AES-256-GCM using environment-managed keys.',
+          'Fan chat & prediction data: the messages you post in fan chat and the over/winner predictions you lock during the tournament.',
+          'Moderation & safety data: if an administrator blocks an account, its chat messages are removed and it is excluded from leaderboards.',
           'We do not store payment card data. We do not sell your data.',
         ],
       },
@@ -101,7 +101,7 @@ export const LEGAL_DOCS = {
       {
         heading: '3. Live data is a demo feed',
         body: [
-          'The live scores, overs and player data on this site come from a simulated match feed. They are for demonstration and entertainment. Do not use them for betting or for any decision where money is at risk.',
+          'The live scores, overs, tournament standings, and player data on this site come from a simulated 8-team T20 match feed. They are for demonstration and entertainment only. Do not use them for betting or any decision where money is at risk.',
         ],
       },
       {
@@ -153,9 +153,10 @@ export const LEGAL_DOCS = {
         ],
       },
       {
-        heading: 'Copyright',
+        heading: 'Copyright & Logo Credits',
         body: [
-          'Team names, player names and match data belong to their owners. We use them to describe a simulated match, not to claim any right over them.',
+          'Team names, crests, player names, and marks belong to their respective owners. We use them purely for a simulated demo tournament and claim no ownership over them.',
+          'IPL team SVG logos displayed in Krikbuzz Live are credited to FootyLogos: https://www.footylogos.com/competition/indian-premier-league.',
         ],
       },
       {

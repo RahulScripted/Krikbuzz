@@ -35,6 +35,7 @@ export interface AdminRouteDeps {
   matches: MatchService;
   simulators: Map<string, Simulator>;
   getOnlineCount: (matchId: string) => number;
+  onUserBlocked?: (userId: string) => void;
   getMetrics: () => {
     uptimeSeconds: number;
     totalRequests: number;
@@ -166,6 +167,10 @@ export function adminRoutes(deps: AdminRouteDeps): Router {
       [targetId, body.blocked, body.blocked ? body.reason || 'Blocked by administrator' : null],
     );
     if (!rows[0]) throw new HttpError(404, 'not_found', 'User not found.');
+    if (body.blocked) {
+      await deps.db.query('DELETE FROM chat_messages WHERE user_id = $1', [targetId]);
+      deps.onUserBlocked?.(targetId);
+    }
     sendEncrypted(req, res, { ok: true, user: rows[0] });
   });
 

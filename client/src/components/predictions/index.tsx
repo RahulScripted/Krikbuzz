@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trophy, Lock, CheckCircle2, Sparkles } from "lucide-react";
+import { Trophy, Lock, CheckCircle2 } from "lucide-react";
 
 import type { Derived } from "@/lib/match";
 import { api } from "@/lib/api";
+import { teamShort } from "@/lib/stats";
 import { useAuthGate } from "@/hooks/useAuthGate";
 import { useAppSelector } from "@/store/hooks";
 
@@ -31,9 +32,11 @@ type SavedPrediction = {
 export function Predictions({
   derived,
   matchId,
+  readOnly = false,
 }: {
   derived: Derived;
   matchId: string;
+  readOnly?: boolean;
 }) {
   const { user, loading } = useAuthGate();
   const navigate = useNavigate();
@@ -255,8 +258,7 @@ export function Predictions({
             </h3>
 
             <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.65rem] font-extrabold text-brand-dark">
-              <Sparkles size={11} />
-              Krikbuzz AI
+              KRIQ
             </span>
           </div>
 
@@ -273,12 +275,12 @@ export function Predictions({
               formatValue={(v) => `${v}%`}
               data={[
                 {
-                  label: teamLabels.A,
+                  label: teamShort(teamLabels.A),
                   value: probA,
                   color: "#009270",
                 },
                 {
-                  label: teamLabels.B,
+                  label: teamShort(teamLabels.B),
                   value: probB,
                   color: "#f0a64a",
                 },
@@ -306,7 +308,8 @@ export function Predictions({
                   <button
                     key={team}
                     type="button"
-                    disabled={winnerLocked || vote.isPending}
+                    disabled={readOnly || winnerLocked || vote.isPending}
+                    title={readOnly ? 'Match already ended' : undefined}
                     aria-pressed={selected}
                     onClick={() => setSelectedWinner(team)}
                     className={`flex min-h-12 items-center justify-center gap-1.5 rounded-xl border px-3 py-3 text-center text-[0.82rem] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
@@ -324,7 +327,8 @@ export function Predictions({
 
             <button
               type="button"
-              disabled={winnerLocked || vote.isPending || !selectedWinner}
+              disabled={readOnly || winnerLocked || vote.isPending || !selectedWinner}
+              title={readOnly ? 'Match already ended' : undefined}
               onClick={() => {
                 if (selectedWinner) {
                   vote.mutate({
@@ -403,8 +407,7 @@ export function Predictions({
             </h3>
 
             <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-[0.65rem] font-extrabold text-brand-dark">
-              <Sparkles size={11} />
-              Krikbuzz AI
+              KRIQ
             </span>
           </div>
 
@@ -473,7 +476,8 @@ export function Predictions({
                     type="button"
                     data-active={selected}
                     aria-pressed={selected}
-                    disabled={overLocked || busy}
+                    disabled={readOnly || overLocked || busy}
+                    title={readOnly ? 'Match already ended' : undefined}
                     onClick={() => setBucket(b)}
                     className={`flex min-h-12 flex-col items-center justify-center rounded-xl border px-2 py-3 text-center transition-colors disabled:cursor-not-allowed disabled:opacity-70 ${
                       selected
@@ -493,7 +497,8 @@ export function Predictions({
 
             <button
               type="button"
-              disabled={busy || overLocked}
+              disabled={readOnly || busy || overLocked}
+              title={readOnly ? 'Match already ended' : undefined}
               onClick={() => predict.mutate()}
               className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 text-[0.86rem] font-bold text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -569,7 +574,8 @@ export function Predictions({
               <button
                 key={team}
                 type="button"
-                disabled={vote.isPending || Boolean(myFavorite)}
+                disabled={readOnly || vote.isPending || Boolean(myFavorite)}
+                title={readOnly ? 'Match already ended' : undefined}
                 aria-pressed={active}
                 onClick={() => vote.mutate({ kind: "favorite", team })}
                 className={`rounded-xl border px-3.5 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-75 ${

@@ -8,9 +8,11 @@ A real-time, mobile-first cricket match centre with AI commentary, grounded matc
 
 ## Architecture & Flow Diagrams (`docs/`)
 
+![Krikbuzz Live System Architecture](./docs/architecture-diagram.svg)
+
 | Diagram | Description |
 | --- | --- |
-| ![System Architecture](./docs/architecture-diagram.svg) | Full system topology (`client/`, `admin/`, `server/`, `WsHub`, PostgreSQL, Redis, LLM + circuit breaker) |
+| [System Architecture SVG](./docs/architecture-diagram.svg) | Full system topology (`client/`, `admin/`, `server/`, `WsHub`, PostgreSQL, Redis, LLM + circuit breaker) |
 | [WebSocket Replay Flow](./docs/ws-replay-flow.svg) | Room-before-replay, `waiting[]` queue, and gapless `since=<seq>` reconnect |
 | [Match Lifecycle & Toss Flow](./docs/match-lifecycle-flow.svg) | Win → 2m celebration → 1m announcement → Toss → 4m wait → Live play → Timeouts → Innings break |
 | [Auth & Encryption Flow](./docs/auth-encryption-flow.svg) | Separate AES-256-GCM keys, admin signup lock, blocked-user denial, and admin-only birthday check |

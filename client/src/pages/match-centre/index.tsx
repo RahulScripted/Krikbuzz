@@ -15,8 +15,19 @@ const Overs = lazy(() => import('@/components/overs').then((m) => ({ default: m.
 const Predictions = lazy(() => import('@/components/predictions').then((m) => ({ default: m.Predictions })));
 const Scorecard = lazy(() => import('@/components/scorecard').then((m) => ({ default: m.Scorecard })));
 const Squads = lazy(() => import('@/components/squads').then((m) => ({ default: m.Squads })));
+const Tournament = lazy(() => import('@/components/tournament').then((m) => ({ default: m.Tournament })));
+const PastMatchCentre = lazy(() => import('@/components/tournament/PastMatchCentre').then((m) => ({ default: m.PastMatchCentre })));
 
-const TabFallback = <div className="h-48 animate-pulse rounded-lg border border-line bg-[#f6f8f7]" role="status" aria-label="Loading tab" />;
+const TabFallback = (
+  <div className="space-y-3 rounded-lg border border-line bg-white p-4" role="status" aria-label="Loading tab">
+    <div className="h-5 w-40 animate-pulse rounded bg-[#eef2ef]" />
+    <div className="space-y-2">
+      <div className="h-10 w-full animate-pulse rounded-lg bg-[#f4f6f5]" />
+      <div className="h-10 w-full animate-pulse rounded-lg bg-[#f4f6f5]" />
+      <div className="h-10 w-3/4 animate-pulse rounded-lg bg-[#f4f6f5]" />
+    </div>
+  </div>
+);
 
 interface Props {
   matchId: string;
@@ -29,11 +40,21 @@ interface Props {
 /** Arranges match-centre sections based on the active tab. */
 export function MatchCentrePage({ matchId, view, derived, connection, paused }: Props) {
   const tab = useAppSelector((s) => s.match.tab);
+  const selectedPastMatchId = useAppSelector((s) => s.match.selectedPastMatchId);
   const isAdmin = useAppSelector((s) => s.auth.user?.role === 'admin');
+  const viewingPastDetail = tab === 'past' && selectedPastMatchId != null;
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [tab]);
+
+  if (viewingPastDetail && selectedPastMatchId != null) {
+    return (
+      <Suspense fallback={TabFallback}>
+        <PastMatchCentre fixtureId={selectedPastMatchId} matchId={matchId} view={view} derived={derived} />
+      </Suspense>
+    );
+  }
 
   return (
     <>
@@ -63,6 +84,8 @@ export function MatchCentrePage({ matchId, view, derived, connection, paused }: 
             {tab === 'overs' && <Overs view={view} derived={derived} />}
             {tab === 'graphs' && <Graphs view={view} derived={derived} />}
             {tab === 'predictions' && <Predictions derived={derived} matchId={matchId} />}
+            {tab === 'tournament' && <Tournament view={view} derived={derived} defaultTab="overview" />}
+            {tab === 'past' && <Tournament view={view} derived={derived} defaultTab="past" />}
             {tab === 'chat' && <FanChat matchId={matchId} />}
             {tab === 'info' && <MatchInfo view={view} />}
           </Suspense>
@@ -70,7 +93,7 @@ export function MatchCentrePage({ matchId, view, derived, connection, paused }: 
 
         {isAdmin && <SidePanel view={view} derived={derived} matchId={matchId} />}
       </div>
-      <InningsSummaries matchId={matchId} derived={derived} />
+      {tab !== 'past' && <InningsSummaries matchId={matchId} derived={derived} />}
     </>
   );
 }

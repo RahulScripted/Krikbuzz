@@ -19,6 +19,7 @@ export default defineConfig({
     { name: 'auth', testMatch: '**/auth/**/*.spec.ts', use: { baseURL: apiUrl } },
     { name: 'live-feed', testMatch: '**/live-feed/**/*.spec.ts', use: { baseURL: apiUrl } },
     { name: 'predictions', testMatch: '**/predictions/**/*.spec.ts', use: { baseURL: apiUrl } },
+    { name: 'tournament', testMatch: '**/tournament/**/*.spec.ts', use: { baseURL: clientUrl } },
     { name: 'chat', testMatch: '**/chat/**/*.spec.ts', use: { baseURL: apiUrl } },
     { name: 'ai', testMatch: '**/ai/**/*.spec.ts', use: { baseURL: apiUrl } },
     { name: 'admin', testMatch: '**/admin/**/*.spec.ts', use: { baseURL: apiUrl } },

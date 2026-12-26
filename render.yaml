@@ -14,11 +14,17 @@ services:
       - key: APP_ENV
         value: prod
       - key: SIM_INTERVAL_MS
-        value: "5000"
+        value: "2500"
       - key: SIM_OVERS
         value: "20"
       - key: JWT_SECRET
         generateValue: true
+      - key: AUTH_PAYLOAD_KEY
+        sync: false
+      - key: ADMIN_PAYLOAD_KEY
+        sync: false
+      - key: ADMIN_BIRTHDAY
+        sync: false
       - key: DATABASE_URL
         sync: false
       - key: ADMIN_EMAIL

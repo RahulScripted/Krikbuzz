@@ -11,6 +11,7 @@ export interface Player {
   name: string;
   battingOrder: number; // 1..11
   bowlingStyle?: string | null;
+  battingHand?: 'right' | 'left';
 }
 
 export interface Squads {

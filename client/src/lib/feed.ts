@@ -28,6 +28,7 @@ interface Options {
   onReset: () => void;
   /** A new fan-chat message arrives on the same socket. */
   onChat?: (message: ChatMessageView) => void;
+  onChatRemoved?: (userId: string) => void;
   onCommentary?: (message: { seq: number; text: string }) => void;
   onOverIntro?: (message: OverIntroMessage) => void;
   onBatterIntro?: (message: BatterIntroMessage) => void;
@@ -105,6 +106,11 @@ export class LiveFeed {
     }
     if (msg.type === 'chat') {
       this.o.onChat?.(msg as ChatMessageView);
+      return;
+    }
+    if (msg.type === 'chatRemoved') {
+      const removed = msg as { userId?: string };
+      if (typeof removed.userId === 'string') this.o.onChatRemoved?.(removed.userId);
       return;
     }
     if (msg.type === 'commentary') {
