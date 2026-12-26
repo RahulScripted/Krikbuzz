@@ -1,5 +1,4 @@
 services:
-  # ── 1. Redis (shared Pub/Sub + auth rate limiting) ─────────────────────────
   - type: keyvalue
     name: krikbuzz-redis
     plan: free
@@ -7,7 +6,6 @@ services:
     maxmemoryPolicy: allkeys-lru
     ipAllowList: []
 
-  # ── 2. Backend API + WebSocket Hub + Live Simulator ────────────────────────
   - type: web
     name: krikbuzz-live
     runtime: node
@@ -58,7 +56,6 @@ services:
       - key: CORS_ORIGIN
         sync: false
 
-  # ── 3. Fan Match Centre (React + Vite SPA) ─────────────────────────────────
   - type: web
     name: krikbuzz-client
     runtime: static
@@ -93,7 +90,6 @@ services:
         source: /*
         destination: /index.html
 
-  # ── 4. Admin Console (React + Vite SPA) ────────────────────────────────────
   - type: web
     name: krikbuzz-admin
     runtime: static
