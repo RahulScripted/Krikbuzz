@@ -80,30 +80,16 @@ function clock(iso: string): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function EmojiImage({ code, emoji, label, size = 28 }: { code: string; emoji: string; label: string; size?: number }) {
-  const [broken, setBroken] = useState(false);
-  if (broken) {
-    return (
-      <span className="inline-flex shrink-0 items-center justify-center leading-none" style={{ fontSize: Math.round(size * 0.85), width: size, height: size }} aria-label={label || undefined}>
-        {emoji}
-      </span>
-    );
-  }
-  const base = `https://fonts.gstatic.com/s/e/notoemoji/latest/${code}`;
+function EmojiImage({ emoji, label, size = 28 }: { code?: string; emoji: string; label: string; size?: number }) {
   return (
-    <picture className="inline-flex shrink-0 items-center justify-center">
-      <source srcSet={`${base}/512.webp`} type="image/webp" />
-      <img
-        src={`${base}/512.gif`}
-        alt={label}
-        width={size}
-        height={size}
-        loading="lazy"
-        onError={() => setBroken(true)}
-        className="object-contain"
-        style={{ width: size, height: size }}
-      />
-    </picture>
+    <span
+      className="inline-flex shrink-0 select-none items-center justify-center leading-none"
+      style={{ fontSize: Math.round(size * 0.88), width: size, height: size }}
+      aria-label={label || undefined}
+      aria-hidden={!label || undefined}
+    >
+      {emoji}
+    </span>
   );
 }
 
@@ -258,6 +244,7 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
     if (raw.trim() === text.trim()) setText('');
     send.mutate(value, {
       onSuccess: (data) => {
+        if (isReaction) floatReaction(value);
         dispatch(addChat(data.message));
         setOutbox((prev) => prev.filter((item) => item.tempId !== tempId));
         setNearBottom(true);
@@ -280,7 +267,6 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
   };
 
   const react = (emoji: string) => {
-    floatReaction(emoji);
     sendText(emoji);
   };
 
@@ -449,9 +435,9 @@ export function FanChat({ matchId, readOnly = false }: { matchId: string; readOn
         </div>
       )}
 
-      <div className="relative w-full min-w-0 overflow-hidden border-t border-line bg-white px-2.5 pb-2.5 pt-2">
+      <div className="relative w-full min-w-0 border-t border-line bg-white px-2.5 pb-2.5 pt-2">
         {floats.map((item) => (
-          <span key={item.id} className="pointer-events-none absolute right-5 bottom-20 animate-rise-up text-2xl" aria-hidden="true">
+          <span key={item.id} className="pointer-events-none absolute right-5 bottom-full z-20 mb-2 animate-rise-up text-2xl" aria-hidden="true">
             {item.emoji}
           </span>
         ))}

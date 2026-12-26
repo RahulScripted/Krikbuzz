@@ -38,6 +38,8 @@ export interface DonutChartProps {
   thickness?: number;
   /** Center caption under the total. Default "Total". */
   totalLabel?: string;
+  /** Show center readout when not hovering a slice. Default true. */
+  showCenterIdle?: boolean;
   /** Show the legend under the chart. Default true. */
   legend?: boolean;
   formatValue?: (value: number) => string;
@@ -79,6 +81,7 @@ export function DonutChart({
   size = 220,
   thickness,
   totalLabel = 'Total',
+  showCenterIdle = true,
   legend = true,
   formatValue = formatFull,
   title,
@@ -121,7 +124,8 @@ export function DonutChart({
   const maskR = (r1 + r0) / 2;
   const maskW = r1 - r0 + 8;
 
-  const readout = (
+  const readout =
+    !showCenterIdle && active === null ? null : (
     <AnimatePresence mode="popLayout" initial={false}>
       <motion.div
         key={center.key}
@@ -150,7 +154,7 @@ export function DonutChart({
         </span>
       </motion.div>
     </AnimatePresence>
-  );
+    );
 
   return (
     <div ref={viewRef} className={cn('flex flex-col items-center', className)}>

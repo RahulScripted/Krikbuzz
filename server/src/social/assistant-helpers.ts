@@ -56,6 +56,16 @@ export type AssistantCard =
       kind: 'standings';
       groupA: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
       groupB: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+    }
+  | {
+      kind: 'topScorer';
+      name: string;
+      team: string;
+      runs: number;
+      balls: number;
+      fours: number;
+      sixes: number;
+      strikeRate: string;
     };
 
 export const VENUE_CARD: Extract<AssistantCard, { kind: 'venue' }> = {
@@ -126,6 +136,29 @@ export function winPredictionForMatch(matches: MatchService, matchId: string): s
     const fav = rawProb >= 50 ? chasing : bowling;
     const favPct = rawProb >= 50 ? rawProb : 100 - rawProb;
     return `${fav} slightly ahead (~${favPct}% vs ${100 - favPct}%). Projected 1st-innings score for ${chasing} is ~${projected} (par 165).`;
+  } catch {
+    return null;
+  }
+}
+
+/** Top batter card (runs, balls, 4s, 6s, SR, team) for the live match. */
+export function topScorerCard(matches: MatchService, matchId: string): Extract<AssistantCard, { kind: 'topScorer' }> | null {
+  try {
+    const cards = matches.detail(matchId).scorecard ?? [];
+    const allBatters = cards.flatMap((c) => c.batting.map((b) => ({ ...b, team: c.battingTeam })));
+    const topBat = [...allBatters].sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
+    if (!topBat) return null;
+    const sr = topBat.balls > 0 ? ((topBat.runs / topBat.balls) * 100).toFixed(1) : '0.0';
+    return {
+      kind: 'topScorer',
+      name: topBat.name,
+      team: topBat.team,
+      runs: topBat.runs,
+      balls: topBat.balls,
+      fours: topBat.fours,
+      sixes: topBat.sixes,
+      strikeRate: sr,
+    };
   } catch {
     return null;
   }

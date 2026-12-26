@@ -220,5 +220,42 @@ export function AssistantCardView({ card }: { card: AssistantCard }) {
     );
   }
 
+  if (card.kind === 'topScorer') {
+    return (
+      <div className="mt-2 rounded-xl border border-line bg-white p-2.5 text-left text-ink shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <PlayerAvatar name={card.name} size="lg" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[0.58rem] font-extrabold uppercase tracking-[0.08em] text-brand-dark">Top Scorer</p>
+            <p className="truncate text-[0.86rem] font-extrabold text-ink">{card.name}</p>
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <TeamBadge name={card.team} size="xs" />
+              <span className="truncate text-[0.68rem] font-semibold text-muted">{card.team}</span>
+            </div>
+          </div>
+          <Trophy size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
+        </div>
+        <dl className="mt-2.5 grid grid-cols-4 gap-1.5 rounded-lg bg-[#f4f8f6] p-2 text-center">
+          <div>
+            <dt className="text-[0.58rem] font-bold uppercase text-muted">Runs</dt>
+            <dd className="text-[0.88rem] font-black tabular-nums text-brand-dark">{card.runs}</dd>
+          </div>
+          <div>
+            <dt className="text-[0.58rem] font-bold uppercase text-muted">Balls</dt>
+            <dd className="text-[0.88rem] font-black tabular-nums text-ink">{card.balls}</dd>
+          </div>
+          <div>
+            <dt className="text-[0.58rem] font-bold uppercase text-muted">4s / 6s</dt>
+            <dd className="text-[0.82rem] font-black tabular-nums text-ink">{card.fours} / {card.sixes}</dd>
+          </div>
+          <div>
+            <dt className="text-[0.58rem] font-bold uppercase text-muted">SR</dt>
+            <dd className="text-[0.82rem] font-black tabular-nums text-ink">{card.strikeRate}</dd>
+          </div>
+        </dl>
+      </div>
+    );
+  }
+
   return null;
 }

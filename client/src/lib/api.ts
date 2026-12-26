@@ -102,6 +102,16 @@ export type AssistantCard =
       kind: 'standings';
       groupA: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
       groupB: Array<{ short: string; name: string; played: number; won: number; lost: number; points: number; nrr: number }>;
+    }
+  | {
+      kind: 'topScorer';
+      name: string;
+      team: string;
+      runs: number;
+      balls: number;
+      fours: number;
+      sixes: number;
+      strikeRate: string;
     };
 
 export const api = {

@@ -107,7 +107,7 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
       <section className={card}>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[0.95rem] font-extrabold text-gray-900">{tab}</h2>
-          {tab !== 'Partnerships' && tab !== 'Worm' && (
+          {tab !== 'Worm' && (
             <SlideTabs
               ariaLabel="Team"
               size="sm"
@@ -125,25 +125,6 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
           (stands.length === 0 ? (
             <NoData team={teamShort(team)} what="data" />
           ) : (
-            <>
-            <div className="mb-2 inline-flex rounded-lg bg-[#f1f3f4] p-1" role="tablist" aria-label="Partnership innings">
-              {teams.map(({ i, team: name }) => (
-                <button
-                  key={i}
-                  type="button"
-                  role="tab"
-                  aria-selected={innings === i}
-                  onClick={() => setPicked(i)}
-                  className={`min-h-9 rounded-md px-3 text-[0.8rem] font-semibold transition-colors ${
-                    innings === i
-                      ? 'bg-white text-ink shadow-[0_1px_2px_rgba(16,24,40,0.12)]'
-                      : 'bg-transparent text-muted hover:bg-white/60 hover:text-ink'
-                  }`}
-                >
-                  {teamShort(name)} ({i === 1 ? '1st Inn' : '2nd Inn'})
-                </button>
-              ))}
-            </div>
             <ul className="flex flex-col">
               {(() => {
                 const maxContribution = Math.max(1, ...stands.flatMap((stand) => [stand.aRuns, stand.bRuns]));
@@ -192,7 +173,6 @@ export function Graphs({ view, derived }: { view: MatchView; derived: Derived })
                 });
               })()}
             </ul>
-            </>
           ))}
 
         {tab === 'Overs' &&

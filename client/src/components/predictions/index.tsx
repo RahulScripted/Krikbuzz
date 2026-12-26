@@ -271,7 +271,7 @@ export function Predictions({
             <DonutChart
               title="Krikbuzz AI Match Winner Probability"
               size={190}
-              totalLabel="Krikbuzz AI"
+              showCenterIdle={false}
               formatValue={(v) => `${v}%`}
               data={[
                 {
@@ -428,7 +428,7 @@ export function Predictions({
             <DonutChart
               title="Krikbuzz AI Next Over Run Distribution"
               size={190}
-              totalLabel="Most likely"
+              showCenterIdle={false}
               formatValue={(v) => `${v}%`}
               data={[
                 {
@@ -586,7 +586,7 @@ export function Predictions({
               >
                 <span className="flex items-center justify-between gap-2 text-[0.84rem] font-bold text-ink">
                   <span className="truncate">{teamLabels[team]}</span>
-                  <span className="shrink-0 tabular-nums text-muted">{count} · {percent}%</span>
+                  <span className="shrink-0 tabular-nums text-muted">{count} | {percent}%</span>
                 </span>
                 <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#e5ece9]">
                   <span

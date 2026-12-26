@@ -9,6 +9,7 @@ import {
   VENUE_CARD,
   mentionedTeamNames,
   topPerformersForMatch,
+  topScorerCard,
   winPredictionForMatch,
   type AssistantCard,
 } from './assistant-helpers.js';
@@ -424,6 +425,13 @@ export class SocialService {
       };
     } else if (/standing|points?\s+table|group\s+[ab]|nrr|table|qualified|tournament/.test(q) && (standings.groupA.length > 0 || standings.groupB.length > 0)) {
       card = { kind: 'standings', groupA: standings.groupA, groupB: standings.groupB };
+      forcedAnswer = 'Here are the current tournament standings:';
+    } else if (matchId && /top\s+(?:scorer|batter|batsman|run)|highest\s+(?:scorer|run)|most\s+runs|leading\s+(?:scorer|run|batter)/.test(q)) {
+      const top = topScorerCard(this.matches, matchId);
+      if (top) {
+        card = top;
+        forcedAnswer = `${top.name} (${top.team}) is the top scorer with ${top.runs} runs off ${top.balls} balls (${top.fours} fours, ${top.sixes} sixes, SR ${top.strikeRate}).`;
+      }
     } else if (matchId && /match|score|winning|playing|current|today|target|ov(er)?s|batter|bowler|team/.test(q)) {
       try {
         const d = this.matches.detail(matchId);
