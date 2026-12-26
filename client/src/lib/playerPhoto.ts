@@ -26,15 +26,10 @@ const PLAYER_PHOTO_MAP: Record<string, string> = {
   'Indranil Roy': 'photo-1583864697784-a0efc8379f70',
 };
 
-const FALLBACK_PHOTOS = Object.values(PLAYER_PHOTO_MAP);
-
-export function playerPhoto(name: string): string {
+export function playerPhoto(name: string): string | null {
   const mapped = PLAYER_PHOTO_MAP[name.trim()];
   if (mapped) {
     return `https://images.unsplash.com/${mapped}?w=96&h=96&fit=crop&crop=faces&auto=format&q=70`;
   }
-  let h = 0;
-  for (let i = 0; i < name.length; i += 1) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  const id = FALLBACK_PHOTOS[h % FALLBACK_PHOTOS.length];
-  return `https://images.unsplash.com/${id}?w=96&h=96&fit=crop&crop=faces&auto=format&q=70`;
+  return null;
 }

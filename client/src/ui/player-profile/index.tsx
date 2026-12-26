@@ -138,11 +138,13 @@ function PlayerProfileModal({ player, onClose }: { player: PlayerCard | null; on
           <p className="text-[0.72rem] font-extrabold uppercase tracking-[0.05em] text-[#3c4043]">Rankings</p>
 
           <div ref={tabBar} className="relative mt-2 flex gap-1 rounded-lg bg-[#eef1ef] p-1" role="tablist" aria-label="Ranking type">
-            <span
-              aria-hidden="true"
-              className={`pointer-events-none absolute top-1 bottom-1 z-0 rounded-md bg-white shadow-sm transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${tabMarker.ready ? 'opacity-100' : 'opacity-0'}`}
-              style={{ left: tabMarker.left, width: tabMarker.width }}
-            />
+            {tabMarker.ready && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1 bottom-1 z-0 rounded-md bg-white shadow-sm ring-1 ring-black/5 transition-[left,width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
+                style={{ left: tabMarker.left, width: tabMarker.width }}
+              />
+            )}
             {DISCIPLINES.map((d) => (
               <button
                 key={d}
@@ -154,7 +156,13 @@ function PlayerProfileModal({ player, onClose }: { player: PlayerCard | null; on
                 role="tab"
                 aria-selected={tab === d}
                 onClick={() => setTab(d)}
-                className="relative z-10 flex-1 cursor-pointer select-none rounded-md bg-transparent px-2 py-1.5 text-[0.76rem] font-semibold text-muted transition-colors duration-200 aria-selected:font-extrabold aria-selected:text-ink"
+                className={`relative z-10 flex-1 cursor-pointer select-none rounded-md px-2 py-1.5 text-[0.76rem] font-semibold transition-colors duration-200 ${
+                  tab === d
+                    ? tabMarker.ready
+                      ? 'bg-transparent font-extrabold text-brand-dark'
+                      : 'bg-white font-extrabold text-brand-dark shadow-sm ring-1 ring-black/5'
+                    : 'bg-transparent text-muted hover:text-ink'
+                }`}
               >
                 {d}
               </button>

@@ -1,7 +1,8 @@
 import { type ComponentType } from 'react';
 import { ChevronRight, CircleDot, Hand, Star, Users } from 'lucide-react';
 import type { MatchView } from '@/lib/match';
-import { teamColor, teamShort } from '@/lib/stats';
+import { teamColor } from '@/lib/stats';
+import { TeamBadge } from '@/ui/team-badge';
 import { BatIcon, PlayerAvatar } from '@/utilities/PlayerAvatar';
 import { benchOf, staffOf } from './data/bench';
 import { usePlayerProfile } from '@/ui/player-profile';
@@ -19,8 +20,119 @@ const GROUP_META: Record<Group, { title: string; Icon: GroupIcon }> = {
   Bowler: { title: 'Bowlers', Icon: CircleDot },
 };
 
-/** Squads carry no roles, so roles follow the batting order. */
-function roleOf(index: number): { group: Group; label: string } {
+type RoleDef = { group: Group; label: string };
+
+const TEAM_ROLES: Record<string, RoleDef[]> = {
+  'Royal Challengers Bengaluru': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Batter', label: 'Finisher' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+  'Sunrisers Hyderabad': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Off Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+    { group: 'Bowler', label: 'Swing Bowler' },
+  ],
+  'Mumbai Indians': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Batter', label: 'Finisher' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+  'Chennai Super Kings': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Spin All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'All-Rounder', label: 'Spin All-Rounder' },
+    { group: 'Bowler', label: 'Swing Bowler' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+  'Kolkata Knight Riders': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Batter', label: 'Power Hitter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Spin All-Rounder' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'Bowler', label: 'Mystery Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+  ],
+  'Rajasthan Royals': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'Bowler', label: 'Swing Bowler' },
+    { group: 'Bowler', label: 'Off Spinner' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+  'Gujarat Titans': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Batting All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'All-Rounder', label: 'Spin All-Rounder' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+  'Punjab Kings': [
+    { group: 'Batter', label: 'Opening Batter' },
+    { group: 'Batter', label: 'Top-order Batter' },
+    { group: 'Batter', label: 'Middle-order Batter' },
+    { group: 'Wicketkeeper', label: 'Wicketkeeper Batter' },
+    { group: 'All-Rounder', label: 'Power All-Rounder' },
+    { group: 'All-Rounder', label: 'Bowling All-Rounder' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Left-arm Pace' },
+    { group: 'Bowler', label: 'Leg Spinner' },
+    { group: 'Bowler', label: 'Fast Bowler' },
+    { group: 'Bowler', label: 'Death Bowler' },
+  ],
+};
+
+/** Varied realistic T20 squad compositions per franchise. */
+function roleOf(teamName: string, index: number): RoleDef {
+  const plan = TEAM_ROLES[teamName.trim()];
+  if (plan?.[index]) return plan[index];
   if (index === 0) return { group: 'Batter', label: 'Opening Batter' };
   if (index === 1) return { group: 'Batter', label: 'Top-order Batter' };
   if (index === 2) return { group: 'Batter', label: 'Middle-order Batter' };
@@ -47,15 +159,15 @@ export function Squads({ view }: { view: MatchView }) {
         {teams.map((teamName) => {
           const players = detail.squads[teamName] ?? [];
           const color = teamColor(teamName);
-          const rows = players.map((p, i) => ({ ...p, ...roleOf(i), order: i }));
+          const rows = players.map((p, i) => ({ ...p, ...roleOf(teamName, i), order: i }));
           const bench = benchOf(teamName);
           const staff = staffOf(teamName);
           const groups = GROUP_ORDER.map((group) => ({
             group,
             rows: rows.filter((r) => r.group === group),
           })).filter((g) => g.rows.length > 0);
-          const battersCount = rows.filter((r) => r.group !== 'Bowler').length;
-          const bowlersCount = rows.filter((r) => r.group === 'Bowler').length;
+          const battersCount = rows.filter((r) => r.group === 'Batter' || r.group === 'Wicketkeeper').length;
+          const bowlersCount = rows.filter((r) => r.group === 'Bowler' || r.group === 'All-Rounder').length;
           const stats = [
             { label: 'Players', value: rows.length },
             { label: 'Batters', value: battersCount },
@@ -68,11 +180,8 @@ export function Squads({ view }: { view: MatchView }) {
                 className="flex items-center gap-2.5 px-3 py-3 text-white"
                 style={{ backgroundImage: `linear-gradient(105deg, ${color}, ${color}cc)` }}
               >
-                <span
-                  className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-[0.72rem] font-black tracking-[0.02em] ring-2 ring-white/70"
-                  aria-hidden="true"
-                >
-                  {teamShort(teamName)}
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white p-1 shadow-sm ring-2 ring-white/80">
+                  <TeamBadge name={teamName} size="md" />
                 </span>
                 <h3 className="min-w-0 flex-1 truncate text-[1rem] font-extrabold">{teamName}</h3>
               </div>
