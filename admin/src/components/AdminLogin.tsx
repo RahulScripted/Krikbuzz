@@ -1,4 +1,5 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 
 interface Props {
   email: string;
@@ -10,6 +11,8 @@ interface Props {
   onSubmit: (e: FormEvent) => void;
 }
 
+const EMAIL_RE = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
 /** Encrypted Admin Console sign-in screen (autocomplete disabled per VAPT). */
 export function AdminLogin({
   email,
@@ -20,11 +23,32 @@ export function AdminLogin({
   onPasswordChange,
   onSubmit,
 }: Props) {
+  const [showPassword, setShowPassword] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(cleanEmail) || cleanEmail.length > 254) {
+      setLocalError('Enter a valid admin email address.');
+      return;
+    }
+    if (!password || password.length > 200) {
+      setLocalError('Enter your password.');
+      return;
+    }
+    setLocalError(null);
+    onSubmit(e);
+  };
+
+  const error = localError ?? authError;
+
   return (
     <div className="grid min-h-screen place-items-center bg-[#f4f7f5] p-4">
       <form
-        onSubmit={onSubmit}
+        onSubmit={handleSubmit}
         autoComplete="off"
+        noValidate
         className="w-full max-w-sm rounded-2xl border border-[#e3e9e5] bg-white p-6 shadow-sm"
       >
         <div className="mb-5 flex items-center gap-2">
@@ -34,9 +58,9 @@ export function AdminLogin({
             <p className="text-xs text-[#647068]">Admin Console</p>
           </div>
         </div>
-        {authError && (
+        {error && (
           <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
-            {authError}
+            {error}
           </p>
         )}
         <label className="mb-3 block text-xs font-bold text-[#131a15]">
@@ -44,24 +68,43 @@ export function AdminLogin({
           <input
             type="email"
             required
+            maxLength={254}
             autoComplete="off"
             value={email}
-            onChange={(e) => onEmailChange(e.target.value)}
+            onChange={(e) => {
+              setLocalError(null);
+              onEmailChange(e.target.value);
+            }}
             className="mt-1 h-10 w-full rounded-lg border border-[#d6ddd8] px-3 text-sm font-normal focus:border-[#009270] focus:outline-none"
             placeholder="admin@krikbuzz.live"
           />
         </label>
         <label className="mb-4 block text-xs font-bold text-[#131a15]">
           Password
-          <input
-            type="password"
-            required
-            autoComplete="off"
-            value={password}
-            onChange={(e) => onPasswordChange(e.target.value)}
-            className="mt-1 h-10 w-full rounded-lg border border-[#d6ddd8] px-3 text-sm font-normal focus:border-[#009270] focus:outline-none"
-            placeholder="••••••••"
-          />
+          <div className="relative mt-1">
+            <input
+              type={showPassword ? 'text' : 'password'}
+              required
+              maxLength={200}
+              autoComplete="off"
+              value={password}
+              onChange={(e) => {
+                setLocalError(null);
+                onPasswordChange(e.target.value);
+              }}
+              className="h-10 w-full rounded-lg border border-[#d6ddd8] pl-3 pr-10 text-sm font-normal focus:border-[#009270] focus:outline-none"
+              placeholder="••••••••"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              title={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-lg text-[#647068] transition-colors hover:text-[#131a15]"
+            >
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            </button>
+          </div>
         </label>
         <button
           type="submit"
