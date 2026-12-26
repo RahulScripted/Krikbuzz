@@ -19,8 +19,14 @@ interface Turn {
   card?: AssistantCard;
 }
 
+interface SpeechAlternative {
+  transcript: string;
+  confidence: number;
+}
+
 interface SpeechResultEvent {
-  results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }>;
+  resultIndex?: number;
+  results: ArrayLike<{ isFinal: boolean; length: number; [index: number]: SpeechAlternative }>;
 }
 
 interface SpeechErrorEvent {
@@ -31,6 +37,7 @@ interface SpeechRecognitionInstance {
   lang: string;
   interimResults: boolean;
   continuous: boolean;
+  maxAlternatives: number;
   onresult: ((e: SpeechResultEvent) => void) | null;
   onend: (() => void) | null;
   onerror: ((e: SpeechErrorEvent) => void) | null;
@@ -141,23 +148,26 @@ export function Assistant() {
       const rec = new SpeechRecognitionCtor();
       rec.lang = 'en-IN';
       rec.interimResults = true;
-      rec.continuous = false;
+      rec.continuous = true;
+      rec.maxAlternatives = 3;
       rec.onresult = (e) => {
-        let combined = '';
-        let hasFinal = false;
+        let finalText = '';
+        let interimText = '';
         for (let i = 0; i < e.results.length; i += 1) {
-          const item = e.results[i];
-          combined += item[0]?.transcript ?? '';
-          if (item.isFinal) hasFinal = true;
+          const res = e.results[i];
+          // Pick the highest-confidence alternative for clearest recognition.
+          let best = res[0];
+          for (let j = 1; j < res.length; j += 1) {
+            if ((res[j]?.confidence ?? 0) > (best?.confidence ?? 0)) best = res[j];
+          }
+          const part = (best?.transcript ?? '').trim();
+          if (!part) continue;
+          if (res.isFinal) finalText += `${finalText ? ' ' : ''}${part}`;
+          else interimText += `${interimText ? ' ' : ''}${part}`;
         }
-        const cleaned = combined.trim();
-        transcriptRef.current = cleaned;
-        setText(cleaned);
-        if (hasFinal && cleaned && !submittedRef.current) {
-          submittedRef.current = true;
-          stopVoice(false);
-          send(cleaned);
-        }
+        const combined = [finalText, interimText].filter(Boolean).join(' ').trim();
+        transcriptRef.current = combined;
+        setText(combined);
       };
       rec.onerror = (e) => {
         if (e.error === 'not-allowed') {
@@ -385,6 +395,11 @@ export function Assistant() {
           </div>
 
           <form onSubmit={submit} className="border-t border-line p-2.5">
+            {listening && text.trim() && (
+              <p className="mb-1.5 rounded-lg bg-[#f4fbf8] px-2.5 py-1.5 text-[0.78rem] font-medium text-ink" aria-live="polite">
+                {text}
+              </p>
+            )}
             <div className="relative flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line-strong bg-[#fafcfb] p-1.5 focus-within:border-brand">
               <label htmlFor="assistant-input" className="sr-only">Your question</label>
               {!listening && (
