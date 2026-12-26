@@ -47,6 +47,7 @@ export function PlayerAvatar({ name, photo, size = 'sm' }: Props) {
         onError={() => setBroken(true)}
         className={`shrink-0 rounded-full bg-line object-cover ring-1 ring-black/5 ${sizes[size]}`}
         loading="lazy"
+        decoding="async"
       />
     );
   }

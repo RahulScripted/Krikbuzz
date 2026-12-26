@@ -29,7 +29,7 @@ const PLAYER_PHOTO_MAP: Record<string, string> = {
 export function playerPhoto(name: string): string | null {
   const mapped = PLAYER_PHOTO_MAP[name.trim()];
   if (mapped) {
-    return `https://images.unsplash.com/${mapped}?w=96&h=96&fit=crop&crop=faces&auto=format&q=70`;
+    return `https://images.unsplash.com/${mapped}?w=80&h=80&fit=crop&crop=faces&auto=format&q=60`;
   }
   return null;
 }

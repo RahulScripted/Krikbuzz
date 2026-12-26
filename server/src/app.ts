@@ -182,12 +182,25 @@ export function createApp({ config, db, matches, simulators, social, getOnlineCo
   app.get('/api/metrics', (_req, res) => {
     res.json(getMetrics());
   });
+  let tournamentCache: { data: unknown; expiresAt: number } | null = null;
+  let pastCache: { data: unknown; expiresAt: number } | null = null;
+
   app.get('/api/tournament', async (_req, res) => {
-    res.json(await getTournamentSnapshot(db));
+    const now = Date.now();
+    if (!tournamentCache || now >= tournamentCache.expiresAt) {
+      tournamentCache = { data: await getTournamentSnapshot(db), expiresAt: now + 2_000 };
+    }
+    res.setHeader('Cache-Control', 'public, max-age=2');
+    res.json(tournamentCache.data);
   });
 
   app.get('/api/tournament/past', async (_req, res) => {
-    res.json(await getPastTournaments(db));
+    const now = Date.now();
+    if (!pastCache || now >= pastCache.expiresAt) {
+      pastCache = { data: await getPastTournaments(db), expiresAt: now + 10_000 };
+    }
+    res.setHeader('Cache-Control', 'public, max-age=10');
+    res.json(pastCache.data);
   });
 
   app.get('/api/tournament/fixtures/:id/details', async (req, res) => {

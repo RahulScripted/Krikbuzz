@@ -60,7 +60,7 @@ export function MatchCentrePage({ matchId, view, derived, connection, paused }: 
     <>
       <MatchHeader view={view} connection={connection} paused={paused} />
 
-      <div
+      <main
         className={`grid gap-3 rounded-b-lg border border-t-0 border-line bg-white p-3 shadow-card lg:p-3.5 ${
           isAdmin ? 'lg:grid-cols-[minmax(0,1fr)_306px]' : ''
         }`}
@@ -92,7 +92,7 @@ export function MatchCentrePage({ matchId, view, derived, connection, paused }: 
         </div>
 
         {isAdmin && <SidePanel view={view} derived={derived} matchId={matchId} />}
-      </div>
+      </main>
       {tab !== 'past' && <InningsSummaries matchId={matchId} derived={derived} />}
     </>
   );

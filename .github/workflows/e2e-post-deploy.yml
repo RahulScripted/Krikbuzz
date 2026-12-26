@@ -20,6 +20,7 @@ jobs:
     env:
       APP_URL: ${{ inputs.base_url }}
       BASE_URL: ${{ inputs.base_url }}
+      CLIENT_URL: ${{ inputs.base_url }}
       API_URL: ${{ inputs.api_url }}
     steps:
       - uses: actions/checkout@v5
